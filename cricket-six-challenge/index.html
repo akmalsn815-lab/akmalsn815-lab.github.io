@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Cricket Six Challenge</title>
+<meta name="description" content="Chase the target in 10 balls. Time your shot perfectly and smash huge sixes in this fast cricket timing game.">
+<meta name="theme-color" content="#062b1a">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { height:100%; }
+  body {
+    font-family:"Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    background:radial-gradient(120% 90% at 50% 0%, #0d4d2c 0%, #062b1a 55%, #03170e 100%);
+    color:#fff; overflow:hidden; user-select:none; -webkit-user-select:none;
+    display:flex; align-items:center; justify-content:center;
+  }
+  #wrap {
+    position:relative; width:min(100vw, 480px); height:min(100dvh, 860px);
+    margin:0 auto; overflow:hidden; background:#0a3d24;
+    box-shadow:0 0 60px rgba(0,0,0,.55);
+  }
+  @media (min-width:520px) and (min-height:700px) { #wrap { border-radius:22px; height:min(96dvh, 860px); } }
+  canvas { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+
+  /* ---------- HUD ---------- */
+  #hud {
+    position:absolute; top:0; left:0; right:0; padding:10px 12px 6px;
+    display:flex; flex-direction:column; gap:6px; pointer-events:none; z-index:5;
+  }
+  #scorebar {
+    display:flex; align-items:stretch; gap:8px;
+  }
+  .pill {
+    background:rgba(3,26,16,.78); border:1px solid rgba(255,255,255,.22);
+    border-radius:12px; padding:6px 10px; backdrop-filter:blur(4px);
+  }
+  #scorePill { flex:1; }
+  #scorePill .big { font-size:24px; font-weight:800; line-height:1; letter-spacing:.5px; }
+  #scorePill .big span { color:#ffd94d; }
+  #scorePill .sub { font-size:11px; opacity:.85; margin-top:3px; font-weight:600; }
+  #levelPill { text-align:center; min-width:74px; }
+  #levelPill .big { font-size:18px; font-weight:800; line-height:1.1; color:#7dffb0; }
+  #levelPill .sub { font-size:10px; opacity:.85; font-weight:700; letter-spacing:1px; }
+  .iconbtn {
+    pointer-events:auto; cursor:pointer; width:42px; border-radius:12px;
+    background:rgba(3,26,16,.78); border:1px solid rgba(255,255,255,.22);
+    color:#fff; font-size:18px; display:flex; align-items:center; justify-content:center;
+  }
+  .iconbtn:active { transform:scale(.94); }
+  #ballDots { display:flex; flex-wrap:wrap; gap:5px; align-items:center; padding:2px 4px; }
+  #ballDots .lbl { font-size:10px; font-weight:700; letter-spacing:1px; opacity:.85; margin-right:2px; }
+  .dot {
+    width:20px; height:20px; border-radius:50%; font-size:10px; font-weight:800;
+    display:flex; align-items:center; justify-content:center;
+    background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.35); color:#fff;
+  }
+  .dot.six { background:#ffb300; color:#3a2400; border-color:#ffd94d; }
+  .dot.four { background:#19b36b; border-color:#7dffb0; }
+  .dot.runs { background:#1e7fd9; border-color:#9fd4ff; }
+  .dot.dotball { background:rgba(255,255,255,.35); }
+  .dot.wicket { background:#d92b2b; border-color:#ff9d9d; }
+  .dot.wide { background:#7a4fd0; border-color:#c9aaff; }
+  .dot.next { outline:2px solid #ffd94d; outline-offset:1px; }
+
+  /* ---------- Banner ---------- */
+  #banner {
+    position:absolute; left:0; right:0; top:30%; text-align:center; z-index:6;
+    pointer-events:none; opacity:0; transform:scale(.6);
+  }
+  #banner .word {
+    font-size:64px; font-weight:900; letter-spacing:2px; line-height:1;
+    text-shadow:0 4px 0 rgba(0,0,0,.35), 0 10px 28px rgba(0,0,0,.5);
+  }
+  #banner .note { font-size:16px; font-weight:700; margin-top:6px; text-shadow:0 2px 8px rgba(0,0,0,.6); }
+  #banner.show { animation:bannerPop 1.25s ease forwards; }
+  @keyframes bannerPop {
+    0% { opacity:0; transform:scale(.55) rotate(-3deg); }
+    14% { opacity:1; transform:scale(1.12) rotate(1deg); }
+    24% { transform:scale(1) rotate(0); }
+    78% { opacity:1; }
+    100% { opacity:0; transform:scale(1.04) translateY(-14px); }
+  }
+
+  /* ---------- Controls ---------- */
+  #controls {
+    position:absolute; left:0; right:0; bottom:0; z-index:5;
+    padding:10px 14px calc(14px + env(safe-area-inset-bottom));
+    display:flex; flex-direction:column; align-items:center; gap:8px;
+  }
+  #hint { font-size:13px; font-weight:700; text-shadow:0 2px 6px rgba(0,0,0,.7); min-height:18px; text-align:center; }
+  #hitBtn {
+    width:min(78%, 340px); height:74px; border:none; border-radius:20px; cursor:pointer;
+    font-size:30px; font-weight:900; letter-spacing:3px; color:#2a1a00;
+    background:linear-gradient(180deg,#ffe066,#ffb300);
+    box-shadow:0 8px 0 #b87a00, 0 16px 30px rgba(0,0,0,.45);
+    touch-action:none;
+  }
+  #hitBtn:active, #hitBtn.pressed { transform:translateY(6px); box-shadow:0 2px 0 #b87a00, 0 8px 18px rgba(0,0,0,.45); }
+  #hitBtn:disabled { filter:grayscale(.6) brightness(.75); }
+
+  /* ---------- Overlays ---------- */
+  .overlay {
+    position:absolute; inset:0; z-index:10; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; text-align:center; padding:24px;
+    background:linear-gradient(180deg, rgba(3,23,14,.55), rgba(3,23,14,.88));
+  }
+  .overlay.hidden { display:none; }
+  .logoBall {
+    width:92px; height:92px; border-radius:50%; margin-bottom:10px;
+    background:radial-gradient(circle at 32% 30%, #ff8a7a, #d92b2b 58%, #8f1414);
+    box-shadow:0 14px 30px rgba(0,0,0,.5), inset -10px -12px 24px rgba(0,0,0,.35);
+    position:relative;
+  }
+  .logoBall::before, .logoBall::after {
+    content:""; position:absolute; top:6%; bottom:6%; width:26%;
+    border:3px dashed rgba(255,255,255,.85); border-radius:50%;
+  }
+  .logoBall::before { left:8%; border-right:none; }
+  .logoBall::after { right:8%; border-left:none; }
+  h1.title { font-size:44px; font-weight:900; line-height:1.02; letter-spacing:1px; text-shadow:0 4px 0 rgba(0,0,0,.3); }
+  h1.title .gold { color:#ffd94d; }
+  .tagline { margin:10px 0 4px; font-size:16px; font-weight:600; opacity:.95; max-width:340px; }
+  .statsRow { display:flex; gap:8px; margin:16px 0 4px; flex-wrap:wrap; justify-content:center; }
+  .stat {
+    background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.25);
+    border-radius:14px; padding:8px 14px; min-width:92px;
+  }
+  .stat .v { font-size:20px; font-weight:800; color:#ffd94d; }
+  .stat .k { font-size:10px; font-weight:700; letter-spacing:1px; opacity:.85; }
+  .btn {
+    border:none; cursor:pointer; border-radius:16px; font-weight:900; letter-spacing:1px;
+    padding:16px 34px; font-size:20px; margin-top:14px; width:min(84%,320px);
+  }
+  .btn.primary { background:linear-gradient(180deg,#ffe066,#ffb300); color:#2a1a00; box-shadow:0 7px 0 #b87a00, 0 14px 26px rgba(0,0,0,.4); }
+  .btn.primary:active { transform:translateY(5px); box-shadow:0 2px 0 #b87a00; }
+  .btn.ghost { background:rgba(255,255,255,.12); color:#fff; border:1px solid rgba(255,255,255,.4); font-size:16px; padding:13px 34px; }
+  .btn.ghost:active { transform:scale(.97); }
+  .btn.reward { background:linear-gradient(180deg,#5ee08a,#19b36b); color:#04331a; box-shadow:0 7px 0 #0d7a44, 0 14px 26px rgba(0,0,0,.4); font-size:17px; }
+  .btn.reward:active { transform:translateY(5px); box-shadow:0 2px 0 #0d7a44; }
+  .howto { margin-top:18px; font-size:13.5px; line-height:1.65; opacity:.95; max-width:350px; }
+  .howto b { color:#ffd94d; }
+  #resultTitle { font-size:42px; font-weight:900; letter-spacing:1px; text-shadow:0 4px 0 rgba(0,0,0,.3); }
+  #stars { font-size:44px; letter-spacing:8px; margin:6px 0 2px; color:#ffd94d; text-shadow:0 3px 10px rgba(0,0,0,.5); }
+  #stars .off { color:rgba(255,255,255,.25); }
+  #toast {
+    position:absolute; left:50%; bottom:118px; transform:translateX(-50%) translateY(10px);
+    background:rgba(3,26,16,.92); border:1px solid rgba(255,255,255,.3); color:#fff;
+    padding:9px 16px; border-radius:999px; font-size:13px; font-weight:700; z-index:20;
+    opacity:0; pointer-events:none; transition:all .25s ease; white-space:nowrap;
+  }
+  #toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game"></canvas>
+
+  <div id="hud">
+    <div id="scorebar">
+      <div class="pill" id="scorePill">
+        <div class="big"><span id="scoreVal">0</span>/<span id="targetVal">30</span></div>
+        <div class="sub" id="needLine">Target 30 in 10 balls</div>
+      </div>
+      <div class="pill" id="levelPill">
+        <div class="big" id="levelVal">LV 1</div>
+        <div class="sub" id="wicketLine">WICKETS 3</div>
+      </div>
+      <button class="iconbtn" id="muteBtn" aria-label="Sound on or off">🔊</button>
+      <button class="iconbtn" id="pauseBtn" aria-label="Pause">⏸</button>
+    </div>
+    <div id="ballDots"><span class="lbl">BALLS</span></div>
+  </div>
+
+  <div id="banner"><div class="word" id="bannerWord">SIX!</div><div class="note" id="bannerNote"></div></div>
+
+  <div id="controls">
+    <div id="hint">Tap HIT when the ball reaches the ring</div>
+    <button id="hitBtn">🏏 HIT</button>
+  </div>
+
+  <div class="overlay" id="menuOverlay">
+    <div class="logoBall"></div>
+    <h1 class="title">CRICKET<br><span class="gold">SIX CHALLENGE</span></h1>
+    <p class="tagline">Chase the target in just 10 balls. Perfect timing = huge SIX!</p>
+    <div class="statsRow">
+      <div class="stat"><div class="v" id="menuLevel">1</div><div class="k">LEVEL</div></div>
+      <div class="stat"><div class="v" id="menuBest">0</div><div class="k">BEST SCORE</div></div>
+      <div class="stat"><div class="v" id="menuCoins">0</div><div class="k">COINS</div></div>
+    </div>
+    <button class="btn primary" id="playBtn">▶ PLAY</button>
+    <p class="howto">
+      Ball ring tak aaye to <b>HIT</b> dabao.<br>
+      Perfect timing par <b>SIX</b>, jaldi ya late par wicket gir sakta hai.<br>
+      Wide ball ko chhor do, free run milega!
+    </p>
+  </div>
+
+  <div class="overlay hidden" id="pauseOverlay">
+    <div id="resultTitle">PAUSED</div>
+    <button class="btn primary" id="resumeBtn">▶ RESUME</button>
+    <button class="btn ghost" id="restartBtn">↻ RESTART MATCH</button>
+    <button class="btn ghost" id="quitBtn">🏠 MAIN MENU</button>
+  </div>
+
+  <div class="overlay hidden" id="resultOverlay">
+    <div id="resultTitle">YOU WIN!</div>
+    <div id="stars">★★★</div>
+    <p class="tagline" id="resultLine"></p>
+    <div class="statsRow">
+      <div class="stat"><div class="v" id="resScore">0</div><div class="k">SCORE</div></div>
+      <div class="stat"><div class="v" id="resSixes">0</div><div class="k">SIXES</div></div>
+      <div class="stat"><div class="v" id="resCoins">+0</div><div class="k">COINS</div></div>
+    </div>
+    <button class="btn reward" id="extraBallsBtn" style="display:none">🎬 +3 EXTRA BALLS</button>
+    <button class="btn primary" id="nextBtn">NEXT LEVEL ▶</button>
+    <button class="btn ghost" id="againBtn">↻ PLAY AGAIN</button>
+    <button class="btn ghost" id="shareBtn">📣 SHARE SCORE</button>
+    <button class="btn ghost" id="menuBtn">🏠 MAIN MENU</button>
+  </div>
+
+  <div id="toast"></div>
+</div>
+<script>
+"use strict";
+/* ============================================================
+   Cricket Six Challenge — HTML5 timing game
+   Runs standalone on the web and inside Facebook Instant Games.
+   ============================================================ */
+const REWARDED_PLACEMENT_ID = ""; // Audience Network placement ID (set after Meta approval)
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const $ = id => document.getElementById(id);
+const els = {
+  score:$("scoreVal"), target:$("targetVal"), need:$("needLine"),
+  level:$("levelVal"), wickets:$("wicketLine"), dots:$("ballDots"),
+  banner:$("banner"), bannerWord:$("bannerWord"), bannerNote:$("bannerNote"),
+  hint:$("hint"), hit:$("hitBtn"), toast:$("toast"),
+  menu:$("menuOverlay"), pause:$("pauseOverlay"), result:$("resultOverlay"),
+  menuLevel:$("menuLevel"), menuBest:$("menuBest"), menuCoins:$("menuCoins"),
+  resultTitle:$("resultTitle"), resultLine:$("resultLine"), stars:$("stars"),
+  resScore:$("resScore"), resSixes:$("resSixes"), resCoins:$("resCoins"),
+  extra:$("extraBallsBtn"), next:$("nextBtn"), mute:$("muteBtn")
+};
+
+/* ---------------- Save data ---------------- */
+const save = { level:1, best:0, coins:0, muted:false };
+try { Object.assign(save, JSON.parse(localStorage.getItem("csc_save") || "{}")); } catch(e) {}
+function persist() {
+  try { localStorage.setItem("csc_save", JSON.stringify(save)); } catch(e) {}
+  if (window.FBInstant && FBInstant.player && FBInstant.player.setDataAsync) {
+    FBInstant.player.setDataAsync({ csc: save }).catch(()=>{});
+  }
+}
+
+/* ---------------- Facebook Instant Games (guarded) ---------------- */
+let fbReady = false;
+(function initFB() {
+  const s = document.createElement("script");
+  s.src = "https://connect.facebook.net/en_US/fbinstant.8.0.js";
+  s.onload = startFB; s.onerror = () => { fbReady = false; };
+  document.head.appendChild(s);
+})();
+function startFB() {
+  if (!window.FBInstant) return;
+  FBInstant.initializeAsync().then(() => {
+    if (FBInstant.setLoadingProgress) FBInstant.setLoadingProgress(100);
+    if (FBInstant.onPause) FBInstant.onPause(() => { if (G.state === "bowling" || G.state === "flight") pauseGame(true); });
+    const load = (FBInstant.player && FBInstant.player.getDataAsync)
+      ? FBInstant.player.getDataAsync(["csc"]).catch(()=>({}))
+      : Promise.resolve({});
+    return load.then(data => {
+      if (data && data.csc) { Object.assign(save, data.csc); refreshMenu(); }
+      return FBInstant.startGameAsync();
+    });
+  }).then(() => { fbReady = true; }).catch(() => { fbReady = false; });
+}
+
+/* ---------------- Audio (synthesized, no files) ---------------- */
+let AC = null;
+function audio() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) {} }
+  if (AC && AC.state === "suspended") AC.resume();
+  return AC;
+}
+function tone(freq, dur, type, vol, slideTo) {
+  if (save.muted) return; const ac = audio(); if (!ac) return;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type || "sine"; o.frequency.setValueAtTime(freq, ac.currentTime);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, ac.currentTime + dur);
+  g.gain.setValueAtTime(vol || .18, ac.currentTime);
+  g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + dur);
+  o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + dur);
+}
+function noiseBurst(dur, vol, freq) {
+  if (save.muted) return; const ac = audio(); if (!ac) return;
+  const len = Math.floor(ac.sampleRate * dur);
+  const buf = ac.createBuffer(1, len, ac.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = ac.createBufferSource(); src.buffer = buf;
+  const f = ac.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = freq || 900;
+  const g = ac.createGain(); g.gain.value = vol || .25;
+  src.connect(f).connect(g).connect(ac.destination); src.start();
+}
+const sfx = {
+  swing(){ noiseBurst(.12, .10, 1600); },
+  hit(power){ noiseBurst(.09, .35, 500); tone(160, .12, "triangle", .3, 70); if (power >= 6) { tone(660,.18,"sine",.16); setTimeout(()=>tone(880,.22,"sine",.16),90); setTimeout(()=>tone(1320,.3,"sine",.14),190);} },
+  cheer(big){ noiseBurst(big ? 1.1 : .55, big ? .30 : .18, 1100); },
+  wicket(){ tone(320,.35,"sawtooth",.14,90); noiseBurst(.25,.2,700); },
+  click(){ tone(700,.06,"sine",.1); },
+  win(){ [523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone(f,.28,"triangle",.18), i*130)); },
+  lose(){ [392,330,262].forEach((f,i)=>setTimeout(()=>tone(f,.3,"triangle",.15), i*160)); }
+};
+
+/* ---------------- Game state ---------------- */
+const BALLS_PER_MATCH = 10, WICKETS = 3;
+const G = {
+  state:"menu",           // menu | ready | bowling | flight | banner | result | paused
+  prevState:null,
+  level:save.level, target:30, score:0, ballsLeft:BALLS_PER_MATCH, wicketsLeft:WICKETS,
+  history:[], sixes:0, combo:0, extraUsed:false, won:false,
+  ball:null, flight:null, particles:[], shake:0, flash:0,
+  readyTimer:0, bannerTimer:0, time:0, swingAnim:0, bowlerAnim:0
+};
+function targetFor(level){ return 24 + level * 6; }              // L1=30, L2=36 ...
+function speedFor(level){ return Math.min(1.55, 0.92 + level * 0.055); } // deliveries/sec factor
+
+function newMatch(level) {
+  G.level = level; G.target = targetFor(level);
+  G.score = 0; G.ballsLeft = BALLS_PER_MATCH; G.wicketsLeft = WICKETS;
+  G.history = []; G.sixes = 0; G.combo = 0; G.extraUsed = false; G.won = false;
+  G.ball = null; G.flight = null; G.particles = [];
+  updateHUD();
+}
+function startMatch(level) {
+  newMatch(level);
+  els.menu.classList.add("hidden"); els.result.classList.add("hidden"); els.pause.classList.add("hidden");
+  G.state = "ready"; G.readyTimer = 0.9;
+  setHint("Level " + level + " — target " + G.target + " in 10 balls. Get ready!");
+  els.hit.disabled = true;
+}
+function setHint(t){ els.hint.textContent = t; }
+function toast(t) {
+  els.toast.textContent = t; els.toast.classList.add("show");
+  clearTimeout(toast._t); toast._t = setTimeout(()=>els.toast.classList.remove("show"), 2200);
+}
+function showBanner(word, note, color) {
+  els.bannerWord.textContent = word;
+  els.bannerWord.style.color = color || "#ffd94d";
+  els.bannerNote.textContent = note || "";
+  els.banner.classList.remove("show"); void els.banner.offsetWidth;
+  els.banner.classList.add("show");
+}
+
+/* ---------------- Delivery & shot logic ---------------- */
+function bowlBall() {
+  const roll = Math.random();
+  let type = "normal";
+  if (roll < 0.12) type = "wide";
+  else if (roll < 0.30) type = "fast";
+  else if (roll < 0.44) type = "slow";
+  else if (roll < 0.56) type = "yorker";
+  else if (roll < 0.66) type = "bouncer";
+  const base = speedFor(G.level);
+  const speedMul = type === "fast" ? 1.28 : type === "slow" ? 0.78 : 1;
+  G.ball = {
+    type, p:0,                       // progress 0 (bowler) -> 1 (crease)
+    dur: 1.15 / (base * speedMul),   // seconds to reach crease
+    xOff: type === "wide" ? (Math.random() < .5 ? -1 : 1) * 0.30 : (Math.random() - .5) * 0.14,
+    swing:(Math.random() - .5) * 0.10,
+    ideal: type === "yorker" ? 0.97 : type === "bouncer" ? 0.86 : 0.92,
+    swung:false
+  };
+  G.state = "bowling"; G.bowlerAnim = 1;
+  els.hit.disabled = false;
+  setHint(type === "wide" ? "Wide ball aa rahi hai — chhor do!" :
+          type === "fast" ? "Fast ball! Jaldi ready raho" :
+          type === "slow" ? "Slow ball… timing sambhal ke" :
+          type === "yorker" ? "Yorker! Ball pairon par aayegi" :
+          type === "bouncer" ? "Bouncer! Upar se aayegi" :
+          "Ball ring par aaye to HIT dabao");
+}
+
+function swing() {
+  if (G.state !== "bowling" || !G.ball || G.ball.swung) return;
+  G.ball.swung = true; G.swingAnim = 1; sfx.swing();
+  const b = G.ball, dt = b.p - b.ideal, adt = Math.abs(dt);
+  let runs = 0, wicket = false, label = "", note = "", color = "#ffd94d";
+
+  if (b.type === "wide") {
+    if (adt <= 0.05) { runs = 4; label = "FOUR!"; note = "Wide ko bhi boundary bhej diya!"; color = "#7dffb0"; }
+    else if (Math.random() < 0.55) { wicket = true; label = "OUT!"; note = "Wide par bat laga, keeper ne pakar liya"; color = "#ff6b6b"; }
+    else { runs = 0; label = "MISS!"; note = "Wide thi, chhorna chahiye tha"; color = "#ffffff"; }
+  } else if (adt <= 0.035) {
+    runs = 6; label = "SIX!"; note = pick(["Perfect timing! Stadium ke bahar!","Kya shot hai! Seedha stands mein!","Timing king! Huge six!"]);
+  } else if (adt <= 0.080) {
+    runs = Math.random() < 0.35 ? 6 : 4;
+    label = runs === 6 ? "SIX!" : "FOUR!";
+    note = runs === 6 ? "Zabardast! Boundary ke upar se!" : "Gap mein khela, chauka!";
+    color = runs === 6 ? "#ffd94d" : "#7dffb0";
+  } else if (adt <= 0.135) {
+    runs = pick([1,2,2,3]); label = runs + (runs === 1 ? " RUN" : " RUNS");
+    note = dt < 0 ? "Thoda jaldi khela" : "Thoda late ho gaya"; color = "#9fd4ff";
+  } else if (adt <= 0.200) {
+    if (Math.random() < 0.38) { wicket = true; label = "OUT!"; note = dt < 0 ? "Jaldi shot, catch ho gaya!" : "Late shot, stumps ur gaye!"; color = "#ff6b6b"; }
+    else { runs = 1; label = "1 RUN"; note = "Edge laga, bach gaya!"; color = "#9fd4ff"; }
+  } else {
+    label = "MISS!"; note = dt < 0 ? "Bohat jaldi swing kiya" : "Bohat late!";
+    color = "#ffffff";
+    if (dt > 0 && Math.random() < 0.7) { wicket = true; label = "BOWLED!"; note = "Ball seedha stumps par!"; color = "#ff6b6b"; }
+  }
+  resolveBall({ runs, wicket, label, note, color, dt, hit:true });
+}
+
+function noSwing() {
+  const b = G.ball;
+  if (b.type === "wide") {
+    resolveBall({ runs:1, wicket:false, wide:true, label:"WIDE!", note:"Smart leave! Free run mila", color:"#c9aaff", dt:0, hit:false });
+  } else {
+    resolveBall({ runs:0, wicket:true, label:"BOWLED!", note:"Shot hi nahi khela, stumps ur gaye!", color:"#ff6b6b", dt:0.2, hit:false });
+  }
+}
+
+function resolveBall(r) {
+  els.hit.disabled = true;
+  const dir = r.dt < -0.03 ? -1 : r.dt > 0.03 ? 1 : (Math.random() < .5 ? -0.35 : 0.35);
+  G.flight = {
+    t:0, dur: r.hit && r.runs > 0 ? 1.05 : 0.8,
+    x0:0.5 + (G.ball ? G.ball.xOff * 0.35 : 0), y0:0.76,
+    vx: dir * (0.25 + r.runs * 0.09), vy: -(0.55 + r.runs * 0.10),
+    runs:r.runs, wicket:r.wicket, label:r.label, note:r.note, color:r.color,
+    wide:!!r.wide, hit:r.hit, applied:false
+  };
+  G.ball = null; G.state = "flight";
+  if (r.hit && r.runs > 0) { sfx.hit(r.runs); if (r.runs >= 4) { sfx.cheer(r.runs === 6); burst(r.runs === 6 ? 90 : 45); } G.shake = r.runs === 6 ? 10 : 5; G.flash = r.runs === 6 ? .35 : .15; }
+  if (r.wicket) { sfx.wicket(); G.shake = 8; }
+}
+
+function applyResult(f) {
+  if (!f.wide) G.ballsLeft--;
+  if (f.wicket) { G.wicketsLeft--; G.combo = 0; }
+  else if (f.runs >= 4) { G.combo++; } else if (f.runs === 0) { G.combo = 0; }
+  G.score += f.runs;
+  if (f.runs === 6) G.sixes++;
+  G.history.push(f.wide ? {t:"W", c:"wide"} :
+                 f.wicket ? {t:"W", c:"wicket"} :
+                 f.runs === 6 ? {t:"6", c:"six"} :
+                 f.runs === 4 ? {t:"4", c:"four"} :
+                 f.runs > 0 ? {t:String(f.runs), c:"runs"} : {t:"•", c:"dotball"});
+  updateHUD();
+  showBanner(f.label, f.note + (G.combo >= 2 && f.runs >= 4 ? "  🔥 x" + G.combo + " combo!" : ""), f.color);
+}
+
+function afterBall() {
+  if (G.score >= G.target) return endMatch(true);
+  if (G.wicketsLeft <= 0 || G.ballsLeft <= 0) return endMatch(false);
+  G.state = "ready"; G.readyTimer = 0.75;
+  const need = G.target - G.score;
+  setHint(need + " runs chahiye, " + G.ballsLeft + " balls baqi");
+}
+
+function endMatch(won) {
+  G.won = won; G.state = "result";
+  const coinsEarned = G.score + G.sixes * 10 + (won ? 50 + G.ballsLeft * 5 : 0);
+  save.coins += coinsEarned;
+  if (G.score > save.best) save.best = G.score;
+  if (won && G.level >= save.level) save.level = G.level + 1;
+  persist(); refreshMenu();
+  const stars = !won ? 0 : G.ballsLeft >= 4 ? 3 : G.ballsLeft >= 2 ? 2 : 1;
+  els.resultTitle.textContent = won ? "🏆 YOU WIN!" : "MATCH LOST";
+  els.resultTitle.style.color = won ? "#ffd94d" : "#ff8a8a";
+  els.stars.innerHTML = [1,2,3].map(i => i <= stars ? "★" : '<span class="off">★</span>').join("");
+  els.resultLine.textContent = won
+    ? "Target chase kar liya! " + G.score + " runs, " + G.sixes + " sixes. Level " + (G.level + 1) + " unlock!"
+    : G.score + "/" + G.target + " — sirf " + (G.target - G.score) + " runs reh gaye. Ek aur try?";
+  els.resScore.textContent = G.score;
+  els.resSixes.textContent = G.sixes;
+  els.resCoins.textContent = "+" + coinsEarned;
+  els.next.textContent = won ? "NEXT LEVEL ▶" : "TRY AGAIN ▶";
+  const canExtra = !won && !G.extraUsed;
+  els.extra.style.display = canExtra ? "" : "none";
+  els.extra.textContent = REWARDED_PLACEMENT_ID && fbReady ? "🎬 WATCH AD: +3 EXTRA BALLS" : "🎬 +3 EXTRA BALLS (FREE)";
+  els.result.classList.remove("hidden");
+  if (won) { sfx.win(); sfx.cheer(true); burst(140); } else sfx.lose();
+}
+
+function pick(a){ return a[Math.floor(Math.random() * a.length)]; }
+function burst(n) {
+  const colors = ["#ffd94d","#7dffb0","#ffffff","#ff8a7a","#9fd4ff"];
+  for (let i = 0; i < n; i++) {
+    G.particles.push({
+      x:.5 + (Math.random()-.5)*.3, y:.45 + (Math.random()-.5)*.15,
+      vx:(Math.random()-.5)*.9, vy:-(Math.random()*.9+.25),
+      life:1, decay:.55 + Math.random()*.6, size:3 + Math.random()*5,
+      color:pick(colors), rot:Math.random()*6.28, vr:(Math.random()-.5)*12
+    });
+  }
+}
+
+/* ---------------- HUD & menus ---------------- */
+function updateHUD() {
+  els.score.textContent = G.score;
+  els.target.textContent = G.target;
+  els.level.textContent = "LV " + G.level;
+  els.wickets.textContent = "WICKETS " + Math.max(0, G.wicketsLeft);
+  const need = G.target - G.score;
+  els.need.textContent = need > 0
+    ? "Need " + need + " off " + G.ballsLeft + " balls"
+    : "Target chased!";
+  let html = '<span class="lbl">BALLS</span>';
+  const total = Math.max(BALLS_PER_MATCH, G.history.length + G.ballsLeft);
+  for (let i = 0; i < total; i++) {
+    const h = G.history[i];
+    if (h) html += '<span class="dot ' + h.c + '">' + h.t + '</span>';
+    else html += '<span class="dot' + (i === G.history.length ? " next" : "") + '"></span>';
+  }
+  els.dots.innerHTML = html;
+}
+function refreshMenu() {
+  els.menuLevel.textContent = save.level;
+  els.menuBest.textContent = save.best;
+  els.menuCoins.textContent = save.coins;
+  els.mute.textContent = save.muted ? "🔇" : "🔊";
+}
+function pauseGame(auto) {
+  if (G.state === "menu" || G.state === "result" || G.state === "paused") return;
+  G.prevState = G.state; G.state = "paused";
+  els.pause.classList.remove("hidden");
+  if (!auto) sfx.click();
+}
+function resumeGame() {
+  if (G.state !== "paused") return;
+  G.state = G.prevState || "ready";
+  els.pause.classList.add("hidden"); sfx.click();
+}
+function toMenu() {
+  G.state = "menu"; G.ball = null; G.flight = null;
+  els.pause.classList.add("hidden"); els.result.classList.add("hidden");
+  els.menu.classList.remove("hidden"); els.hit.disabled = true;
+  setHint("Tap HIT when the ball reaches the ring");
+  newMatch(save.level); refreshMenu();
+}
+
+$("playBtn").addEventListener("click", () => { audio(); sfx.click(); startMatch(save.level); });
+$("nextBtn").addEventListener("click", () => { sfx.click(); startMatch(G.won ? G.level + 1 : G.level); });
+$("againBtn").addEventListener("click", () => { sfx.click(); startMatch(G.level); });
+$("menuBtn").addEventListener("click", () => { sfx.click(); toMenu(); });
+$("pauseBtn").addEventListener("click", () => pauseGame(false));
+$("resumeBtn").addEventListener("click", resumeGame);
+$("restartBtn").addEventListener("click", () => { sfx.click(); startMatch(G.level); });
+$("quitBtn").addEventListener("click", () => { sfx.click(); toMenu(); });
+els.mute.addEventListener("click", () => {
+  save.muted = !save.muted; persist(); refreshMenu();
+  toast(save.muted ? "Sound off" : "Sound on");
+});
+els.extra.addEventListener("click", async () => {
+  if (G.extraUsed) return;
+  els.extra.disabled = true;
+  let granted = false;
+  if (REWARDED_PLACEMENT_ID && window.FBInstant && FBInstant.getRewardedVideoAsync) {
+    try {
+      const ad = await FBInstant.getRewardedVideoAsync(REWARDED_PLACEMENT_ID);
+      await ad.loadAsync(); await ad.showAsync(); granted = true;
+    } catch(e) { granted = false; }
+  } else {
+    granted = true; // web version: free extra balls (rewarded ad on Facebook)
+  }
+  els.extra.disabled = false;
+  if (!granted) { toast("Ad load nahi hua, dobara try karo"); return; }
+  G.extraUsed = true; G.ballsLeft += 3;
+  if (G.wicketsLeft <= 0) G.wicketsLeft = 1;
+  els.result.classList.add("hidden");
+  updateHUD();
+  G.state = "ready"; G.readyTimer = 0.9;
+  setHint("+3 extra balls mil gaye! " + (G.target - G.score) + " runs chahiye");
+  toast("+3 extra balls!");
+});
+$("shareBtn").addEventListener("click", async () => {
+  const text = "🏏 Cricket Six Challenge mein maine Level " + G.level + " par " + G.score +
+               " runs banaye, " + G.sixes + " sixes ke sath! Kya tum target chase kar sakte ho?";
+  try {
+    if (window.FBInstant && FBInstant.shareAsync && fbReady) {
+      await FBInstant.shareAsync({ intent:"SHARE", text, data:{ score:G.score, level:G.level } });
+    } else if (navigator.share) {
+      await navigator.share({ title:"Cricket Six Challenge", text });
+    } else {
+      await navigator.clipboard.writeText(text);
+      toast("Score copy ho gaya, share kar do!");
+    }
+  } catch(e) { /* user cancelled */ }
+});
+
+/* HIT input: button, canvas tap, spacebar */
+function pressHit(e) {
+  if (e) e.preventDefault();
+  audio();
+  els.hit.classList.add("pressed");
+  setTimeout(()=>els.hit.classList.remove("pressed"), 120);
+  swing();
+}
+els.hit.addEventListener("pointerdown", pressHit);
+canvas.addEventListener("pointerdown", e => { if (G.state === "bowling") pressHit(e); });
+window.addEventListener("keydown", e => {
+  if (e.code === "Space" || e.code === "ArrowUp") { e.preventDefault(); if (!e.repeat) pressHit(); }
+  if (e.code === "KeyP" || e.code === "Escape") { G.state === "paused" ? resumeGame() : pauseGame(false); }
+  if (e.code === "KeyM") els.mute.click();
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && (G.state === "bowling" || G.state === "flight" || G.state === "ready")) pauseGame(true);
+});
+
+/* ---------------- Rendering ---------------- */
+let W = 400, H = 700, DPR = 1;
+function resize() {
+  const wrap = $("wrap").getBoundingClientRect();
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = wrap.width; H = wrap.height;
+  canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener("resize", resize);
+
+const crowd = [];
+for (let i = 0; i < 900; i++) {
+  crowd.push({ x:Math.random(), y:Math.random(), c:pick(["#ffd9a0","#a0c8ff","#ffb3b3","#b3ffd9","#ffffff","#ffe066"]), s:1 + Math.random()*1.8, ph:Math.random()*6.28 });
+}
+const grassDots = [];
+for (let i = 0; i < 260; i++) grassDots.push({ x:Math.random(), y:Math.random(), s:1 + Math.random()*2 });
+
+function rr(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function circle(x, y, r, fill) { ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fillStyle = fill; ctx.fill(); }
+
+function drawStadium() {
+  // night sky
+  let g = ctx.createLinearGradient(0, 0, 0, H * .42);
+  g.addColorStop(0, "#071a33"); g.addColorStop(1, "#14532d");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H * .42);
+  // floodlights
+  [0.08, 0.92].forEach(fx => {
+    const x = W * fx, y = H * .10;
+    const glow = ctx.createRadialGradient(x, y, 2, x, y, W * .30);
+    glow.addColorStop(0, "rgba(255,246,200,.55)"); glow.addColorStop(1, "rgba(255,246,200,0)");
+    ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H * .45);
+    ctx.fillStyle = "#dfe9f5"; rr(x - 20, y - 13, 40, 26, 5); ctx.fill();
+    ctx.fillStyle = "#fff7cc";
+    for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) circle(x - 14 + c * 9.5, y - 6 + r * 12, 3.4, "#fff7cc");
+    ctx.fillStyle = "rgba(200,215,235,.8)"; ctx.fillRect(x - 2, y + 13, 4, H * .16);
+  });
+  // stands + crowd
+  ctx.fillStyle = "#123a5e"; ctx.fillRect(0, H * .20, W, H * .13);
+  ctx.fillStyle = "#0d2c49"; ctx.fillRect(0, H * .20, W, 8);
+  const bounce = G.flash > 0.05 ? Math.sin(G.time * 26) * 2.2 : Math.sin(G.time * 3) * .6;
+  for (const p of crowd) {
+    const y = H * .215 + p.y * H * .105 + Math.abs(Math.sin(G.time * 4 + p.ph)) * bounce;
+    circle(p.x * W, y, p.s, p.c);
+  }
+  // ad boards
+  const boards = [["#ffb300","SIX CHALLENGE"],["#19b36b","PLAY • WIN"],["#1e7fd9","CRICKET FEVER"],["#d92b2b","HIT BIG"]];
+  const bw = W / boards.length;
+  boards.forEach((b, i) => {
+    ctx.fillStyle = b[0]; ctx.fillRect(i * bw, H * .33, bw, H * .038);
+    ctx.fillStyle = "rgba(255,255,255,.95)";
+    ctx.font = "800 " + Math.max(9, W * .026) + "px system-ui, sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(b[1], i * bw + bw / 2, H * .33 + H * .019);
+  });
+  // outfield with mowing stripes
+  g = ctx.createLinearGradient(0, H * .368, 0, H);
+  g.addColorStop(0, "#1d8a4c"); g.addColorStop(1, "#0c5a2e");
+  ctx.fillStyle = g; ctx.fillRect(0, H * .368, W, H * .632);
+  ctx.save(); ctx.beginPath(); ctx.rect(0, H * .368, W, H * .632); ctx.clip();
+  ctx.fillStyle = "rgba(255,255,255,.055)";
+  for (let i = -2; i < 8; i++) {
+    ctx.beginPath();
+    ctx.moveTo(W * i / 5, H); ctx.lineTo(W * (i + .5) / 5, H * .368);
+    ctx.lineTo(W * (i + 1) / 5, H * .368); ctx.lineTo(W * (i + .5) / 5, H);
+    ctx.closePath(); if (i % 2 === 0) ctx.fill();
+  }
+  ctx.fillStyle = "rgba(255,255,255,.10)";
+  for (const d of grassDots) ctx.fillRect(d.x * W, H * .38 + d.y * H * .60, d.s, d.s);
+  ctx.restore();
+  // boundary rope
+  ctx.beginPath();
+  ctx.ellipse(W / 2, H * .70, W * .485, H * .315, 0, 0, 6.283);
+  ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 4; ctx.setLineDash([14, 9]); ctx.stroke(); ctx.setLineDash([]);
+  // pitch
+  const topW = W * .16, botW = W * .34, topY = H * .40, botY = H * .86;
+  ctx.beginPath();
+  ctx.moveTo(W/2 - topW/2, topY); ctx.lineTo(W/2 + topW/2, topY);
+  ctx.lineTo(W/2 + botW/2, botY); ctx.lineTo(W/2 - botW/2, botY); ctx.closePath();
+  g = ctx.createLinearGradient(0, topY, 0, botY);
+  g.addColorStop(0, "#d9b878"); g.addColorStop(1, "#c49a52");
+  ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,.75)"; ctx.lineWidth = 2; ctx.stroke();
+  // crease lines
+  ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 3;
+  [[H * .445, topW * 1.25],[H * .795, botW * .92]].forEach(([y, w]) => {
+    ctx.beginPath(); ctx.moveTo(W/2 - w/2, y); ctx.lineTo(W/2 + w/2, y); ctx.stroke();
+  });
+}
+
+function drawStumps(x, y, s, broken) {
+  ctx.fillStyle = "#ffd94d";
+  for (let i = -1; i <= 1; i++) {
+    ctx.save(); ctx.translate(x + i * 9 * s, y);
+    if (broken) ctx.rotate(i * .55);
+    rr(-3 * s, -34 * s, 6 * s, 34 * s, 2.5 * s); ctx.fill(); ctx.restore();
+  }
+  if (!broken) { ctx.fillStyle = "#ff8a3d"; rr(x - 11 * s, y - 38 * s, 22 * s, 4.5 * s, 2 * s); ctx.fill(); }
+}
+
+function drawBowler() {
+  const x = W / 2, y = H * .425, s = W / 400;
+  const run = G.state === "ready" ? Math.sin(G.time * 10) * 3 * s : 0;
+  const armA = G.bowlerAnim > 0 ? (1 - G.bowlerAnim) * 5.2 - 2.4 : -0.7 + Math.sin(G.time * 2) * .08;
+  ctx.strokeStyle = "#123"; ctx.lineCap = "round";
+  // legs
+  ctx.lineWidth = 6 * s; ctx.strokeStyle = "#f2f2f2";
+  ctx.beginPath(); ctx.moveTo(x, y - 16 * s); ctx.lineTo(x - 9 * s, y + run); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x, y - 16 * s); ctx.lineTo(x + 9 * s, y - run); ctx.stroke();
+  // torso (green jersey)
+  ctx.lineWidth = 11 * s; ctx.strokeStyle = "#0e7a3d";
+  ctx.beginPath(); ctx.moveTo(x, y - 16 * s); ctx.lineTo(x, y - 38 * s); ctx.stroke();
+  // bowling arm
+  ctx.lineWidth = 5.5 * s; ctx.strokeStyle = "#e8b08a";
+  ctx.beginPath(); ctx.moveTo(x, y - 34 * s);
+  ctx.lineTo(x + Math.sin(armA) * 24 * s, y - 34 * s - Math.cos(armA) * 24 * s); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x, y - 34 * s); ctx.lineTo(x - 15 * s, y - 20 * s); ctx.stroke();
+  circle(x, y - 47 * s, 8.5 * s, "#e8b08a");
+  ctx.fillStyle = "#0e7a3d"; ctx.beginPath(); ctx.arc(x, y - 49 * s, 8.5 * s, Math.PI, 0); ctx.fill();
+}
+
+function drawBatsman() {
+  const x = W * .405, y = H * .845, s = W / 400 * 1.55;
+  const sw = G.swingAnim > 0 ? 1 - G.swingAnim : 0;         // 0 idle -> 1 follow-through
+  const batA = -0.85 + Math.sin(Math.min(1, sw * 1.15) * Math.PI * .62) * 2.15;
+  const bob = Math.sin(G.time * 3.2) * 1.6 * s;
+  ctx.lineCap = "round";
+  // shadow
+  ctx.beginPath(); ctx.ellipse(x + 8 * s, y + 3 * s, 30 * s, 7 * s, 0, 0, 6.283);
+  ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.fill();
+  // pads / legs
+  ctx.lineWidth = 10 * s; ctx.strokeStyle = "#f4f6f8";
+  ctx.beginPath(); ctx.moveTo(x - 4 * s, y - 34 * s + bob); ctx.lineTo(x - 12 * s, y); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + 7 * s, y - 34 * s + bob); ctx.lineTo(x + 15 * s, y); ctx.stroke();
+  ctx.fillStyle = "#222";
+  rr(x - 20 * s, y - 3 * s, 17 * s, 6 * s, 3 * s); ctx.fill();
+  rr(x + 8 * s, y - 3 * s, 17 * s, 6 * s, 3 * s); ctx.fill();
+  // torso (gold jersey)
+  ctx.lineWidth = 17 * s; ctx.strokeStyle = "#ffb300";
+  ctx.beginPath(); ctx.moveTo(x + 2 * s, y - 32 * s + bob); ctx.lineTo(x + 5 * s, y - 62 * s + bob); ctx.stroke();
+  ctx.lineWidth = 17 * s; ctx.strokeStyle = "#0e7a3d";
+  ctx.beginPath(); ctx.moveTo(x + 3.4 * s, y - 46 * s + bob); ctx.lineTo(x + 4.2 * s, y - 53 * s + bob); ctx.stroke();
+  // arms to bat handle
+  const hx = x + 20 * s, hy = y - 52 * s + bob;
+  ctx.lineWidth = 7.5 * s; ctx.strokeStyle = "#e8b08a";
+  ctx.beginPath(); ctx.moveTo(x + 5 * s, y - 60 * s + bob); ctx.lineTo(hx, hy); ctx.stroke();
+  // bat
+  ctx.save(); ctx.translate(hx, hy); ctx.rotate(batA);
+  ctx.fillStyle = "#5a3a1a"; rr(-2.4 * s, -16 * s, 4.8 * s, 17 * s, 2 * s); ctx.fill();
+  const bg = ctx.createLinearGradient(0, 0, 0, 52 * s);
+  bg.addColorStop(0, "#f0d29a"); bg.addColorStop(1, "#c99e58");
+  ctx.fillStyle = bg; rr(-6.5 * s, 0, 13 * s, 52 * s, 5 * s); ctx.fill();
+  ctx.fillStyle = "#0e7a3d"; rr(-6.5 * s, 30 * s, 13 * s, 9 * s, 3 * s); ctx.fill();
+  ctx.restore();
+  circle(hx, hy, 6 * s, "#ffffff"); // gloves
+  // helmet + head
+  circle(x + 6 * s, y - 76 * s + bob, 11.5 * s, "#e8b08a");
+  ctx.fillStyle = "#0e7a3d";
+  ctx.beginPath(); ctx.arc(x + 6 * s, y - 78 * s + bob, 12.5 * s, Math.PI * .95, Math.PI * 2.05); ctx.fill();
+  rr(x + 6 * s, y - 80 * s + bob, 17 * s, 4 * s, 2 * s); ctx.fill();
+  ctx.strokeStyle = "rgba(30,30,30,.75)"; ctx.lineWidth = 1.6 * s;
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath(); ctx.moveTo(x + 15 * s, y - (74 - i * 4) * s + bob);
+    ctx.lineTo(x + 21 * s, y - (72 - i * 4) * s + bob); ctx.stroke();
+  }
+}
+
+function ballPos(b) {
+  const p = Math.min(1.08, b.p);
+  const x = 0.5 + b.xOff * p + Math.sin(p * Math.PI) * b.swing;
+  const y = 0.415 + (0.775 - 0.415) * Math.pow(p, 1.12);
+  const r = (4.5 + 13 * p) * (W / 400);
+  return { x:x * W, y:y * H, r, p };
+}
+function drawBall(x, y, r, spin) {
+  ctx.beginPath(); ctx.ellipse(x, y + r * 1.15, r * .9, r * .32, 0, 0, 6.283);
+  ctx.fillStyle = "rgba(0,0,0,.30)"; ctx.fill();
+  const g = ctx.createRadialGradient(x - r * .35, y - r * .4, r * .15, x, y, r);
+  g.addColorStop(0, "#ff9a8a"); g.addColorStop(.55, "#e03232"); g.addColorStop(1, "#8f1414");
+  circle(x, y, r, g);
+  ctx.save(); ctx.translate(x, y); ctx.rotate(spin || 0);
+  ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = Math.max(1, r * .12);
+  ctx.setLineDash([r * .28, r * .22]);
+  ctx.beginPath(); ctx.ellipse(-r * .45, 0, r * .42, r * .92, 0, 0, 6.283); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(r * .45, 0, r * .42, r * .92, 0, 0, 6.283); ctx.stroke();
+  ctx.restore(); ctx.setLineDash([]);
+}
+
+function drawRing() {
+  if (G.state !== "bowling" || !G.ball) return;
+  const b = G.ball;
+  const cx = (0.5 + b.xOff * b.ideal + Math.sin(b.ideal * Math.PI) * b.swing) * W;
+  const cy = (0.415 + (0.775 - 0.415) * Math.pow(b.ideal, 1.12)) * H;
+  const inWindow = Math.abs(b.p - b.ideal) <= 0.045;
+  const pulse = 1 + Math.sin(G.time * 9) * .07;
+  const r = 30 * (W / 400) * pulse;
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, 6.283);
+  ctx.strokeStyle = inWindow ? "#7dffb0" : "rgba(255,217,77,.95)";
+  ctx.lineWidth = inWindow ? 6 : 4; ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cy, r * .55, 0, 6.283);
+  ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 2; ctx.stroke();
+  if (inWindow) {
+    ctx.fillStyle = "#7dffb0"; ctx.font = "900 " + Math.round(W * .045) + "px system-ui, sans-serif";
+    ctx.textAlign = "center"; ctx.fillText("NOW!", cx, cy - r - 10);
+  }
+}
+
+function drawParticles(dt) {
+  for (const p of G.particles) {
+    p.life -= dt * p.decay; p.x += p.vx * dt; p.y += p.vy * dt;
+    p.vy += 1.15 * dt; p.rot += p.vr * dt;
+    if (p.life <= 0) continue;
+    ctx.save(); ctx.translate(p.x * W, p.y * H); ctx.rotate(p.rot);
+    ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
+    ctx.fillStyle = p.color; ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+  G.particles = G.particles.filter(p => p.life > 0);
+}
+
+function draw(dt) {
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  if (G.shake > 0) {
+    ctx.translate((Math.random() - .5) * G.shake, (Math.random() - .5) * G.shake);
+    G.shake = Math.max(0, G.shake - dt * 26);
+  }
+  drawStadium();
+  drawStumps(W * .535, H * .845, W / 400 * 1.35, !!(G.flight && G.flight.wicket && G.flight.t > .18));
+  drawStumps(W / 2, H * .452, W / 400 * .8, false);
+  drawBowler();
+  drawRing();
+  drawBatsman();
+
+  if (G.ball && G.state === "bowling") {
+    const pos = ballPos(G.ball);
+    // motion trail
+    for (let i = 1; i <= 4; i++) {
+      const tp = ballPos({ ...G.ball, p: Math.max(0, G.ball.p - i * .022) });
+      circle(tp.x, tp.y, tp.r * (1 - i * .16), "rgba(255,120,110," + (0.20 - i * .04) + ")");
+    }
+    drawBall(pos.x, pos.y, pos.r, G.time * 14);
+  }
+  if (G.flight) {
+    const f = G.flight, t = Math.min(1, f.t / f.dur);
+    let x, y, r;
+    if (f.hit && f.runs > 0) {
+      x = (f.x0 + f.vx * t) * W;
+      y = (f.y0 + f.vy * t + 0.85 * t * t) * H;
+      r = (17 - 10 * t) * (W / 400);
+      for (let i = 1; i <= 5; i++) {
+        const tt = Math.max(0, t - i * .03);
+        circle((f.x0 + f.vx * tt) * W, (f.y0 + f.vy * tt + 0.85 * tt * tt) * H,
+               r * (1 - i * .13), "rgba(255,217,77," + (0.35 - i * .06) + ")");
+      }
+    } else if (f.wicket) {
+      x = (f.x0 + f.vx * .35 * t) * W;
+      y = (f.y0 - .16 * t + .30 * t * t) * H;
+      r = 15 * (W / 400);
+    } else {
+      x = (f.x0 + f.vx * .2 * t) * W;
+      y = (f.y0 + .10 * t) * H;
+      r = (16 - 6 * t) * (W / 400);
+    }
+    drawBall(x, y, Math.max(3, r), G.time * 18);
+  }
+  drawParticles(dt);
+  ctx.restore();
+  if (G.flash > 0) {
+    ctx.fillStyle = "rgba(255,240,180," + (G.flash * .55) + ")";
+    ctx.fillRect(0, 0, W, H);
+    G.flash = Math.max(0, G.flash - dt * 1.4);
+  }
+}
+
+/* ---------------- Main loop ---------------- */
+let lastTs = performance.now();
+function loop(ts) {
+  const dt = Math.min(.05, (ts - lastTs) / 1000); lastTs = ts;
+  if (G.state !== "paused") {
+    G.time += dt;
+    if (G.swingAnim > 0) G.swingAnim = Math.max(0, G.swingAnim - dt * 2.6);
+    if (G.bowlerAnim > 0) G.bowlerAnim = Math.max(0, G.bowlerAnim - dt * 1.7);
+    if (G.state === "ready") {
+      G.readyTimer -= dt;
+      if (G.readyTimer <= 0) bowlBall();
+    } else if (G.state === "bowling" && G.ball) {
+      G.ball.p += dt / G.ball.dur;
+      if (G.ball.p >= 1.07 && !G.ball.swung) noSwing();
+    } else if (G.state === "flight" && G.flight) {
+      G.flight.t += dt;
+      if (!G.flight.applied && G.flight.t >= .22) { G.flight.applied = true; applyResult(G.flight); }
+      if (G.flight.t >= G.flight.dur + .45) { G.flight = null; afterBall(); }
+    }
+  }
+  draw(G.state === "paused" ? 0 : dt);
+  requestAnimationFrame(loop);
+}
+
+/* ---------------- Init ---------------- */
+resize();
+newMatch(save.level);
+refreshMenu();
+els.hit.disabled = true;
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
