@@ -98,6 +98,23 @@
   }
   #hitBtn:active, #hitBtn.pressed { transform:translateY(6px); box-shadow:0 2px 0 #b87a00, 0 8px 18px rgba(0,0,0,.45); }
   #hitBtn:disabled { filter:grayscale(.6) brightness(.75); }
+  #dirRow { display:flex; gap:8px; width:min(92%,380px); }
+  .dirBtn {
+    flex:1; height:44px; border-radius:13px; cursor:pointer; font-weight:900; letter-spacing:1px;
+    font-size:14px; color:#fff; background:rgba(3,26,16,.78);
+    border:2px solid rgba(255,255,255,.35); touch-action:none;
+  }
+  .dirBtn.sel { background:linear-gradient(180deg,#5ee08a,#19b36b); color:#04331a; border-color:#b6ffd2; }
+  .dirBtn:active { transform:scale(.96); }
+  #commentary { font-size:13px; font-style:italic; font-weight:600; min-height:17px; text-align:center;
+    color:#ffe9a8; text-shadow:0 2px 6px rgba(0,0,0,.75); }
+  .batRow { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; justify-content:center; }
+  .batBtn {
+    border-radius:13px; cursor:pointer; font-weight:800; font-size:13px; padding:10px 13px;
+    background:rgba(255,255,255,.12); color:#fff; border:2px solid rgba(255,255,255,.35);
+  }
+  .batBtn.sel { border-color:#ffd94d; background:rgba(255,179,0,.25); }
+  .batBtn:active { transform:scale(.96); }
 
   /* ---------- Overlays ---------- */
   .overlay {
@@ -175,7 +192,13 @@
   <div id="banner"><div class="word" id="bannerWord">SIX!</div><div class="note" id="bannerNote"></div></div>
 
   <div id="controls">
+    <div id="commentary"></div>
     <div id="hint">Tap HIT when the ball reaches the ring</div>
+    <div id="dirRow">
+      <button class="dirBtn" id="dirLeg">◀ LEG</button>
+      <button class="dirBtn sel" id="dirStraight">STRAIGHT</button>
+      <button class="dirBtn" id="dirOff">OFF ▶</button>
+    </div>
     <button id="hitBtn">🏏 HIT</button>
   </div>
 
@@ -189,9 +212,16 @@
       <div class="stat"><div class="v" id="menuCoins">0</div><div class="k">COINS</div></div>
     </div>
     <button class="btn primary" id="playBtn">▶ PLAY</button>
+    <button class="btn reward" id="dailyBtn">📅 DAILY CHALLENGE</button>
+    <div class="batRow">
+      <button class="batBtn" id="bat0"></button>
+      <button class="batBtn" id="bat1"></button>
+      <button class="batBtn" id="bat2"></button>
+    </div>
+    <p class="howto" id="menuMissions"></p>
     <p class="howto">
-      Ball ring tak aaye to <b>HIT</b> dabao.<br>
-      Perfect timing par <b>SIX</b>, jaldi ya late par wicket gir sakta hai.<br>
+      Ball ring tak aaye to <b>HIT</b> dabao. Perfect timing par <b>SIX</b>!<br>
+      Shot ki <b>direction</b> chuno — laal ring wala fielder jidhar hai, udhar catch ka risk hai.<br>
       Wide ball ko chhor do, free run milega!
     </p>
   </div>
@@ -207,6 +237,7 @@
     <div id="resultTitle">YOU WIN!</div>
     <div id="stars">★★★</div>
     <p class="tagline" id="resultLine"></p>
+    <p class="howto" id="resMissions" style="margin-top:4px"></p>
     <div class="statsRow">
       <div class="stat"><div class="v" id="resScore">0</div><div class="k">SCORE</div></div>
       <div class="stat"><div class="v" id="resSixes">0</div><div class="k">SIXES</div></div>
@@ -241,11 +272,29 @@ const els = {
   menuLevel:$("menuLevel"), menuBest:$("menuBest"), menuCoins:$("menuCoins"),
   resultTitle:$("resultTitle"), resultLine:$("resultLine"), stars:$("stars"),
   resScore:$("resScore"), resSixes:$("resSixes"), resCoins:$("resCoins"),
-  extra:$("extraBallsBtn"), next:$("nextBtn"), mute:$("muteBtn")
+  extra:$("extraBallsBtn"), next:$("nextBtn"), mute:$("muteBtn"),
+  commentary:$("commentary"), daily:$("dailyBtn"), menuMissions:$("menuMissions"),
+  resMissions:$("resMissions"),
+  dirBtns:{ leg:$("dirLeg"), straight:$("dirStraight"), off:$("dirOff") },
+  batBtns:[$("bat0"), $("bat1"), $("bat2")]
 };
 
 /* ---------------- Save data ---------------- */
-const save = { level:1, best:0, coins:0, muted:false };
+const save = { level:1, best:0, coins:0, muted:false, bat:0,
+               batsOwned:[true,false,false], missionsDone:{}, dailyDone:"",
+               totalSixes:0, matches:0 };
+const BATS = [
+  { name:"Classic Bat", cost:0,   bonus:0,    color:"#c99e58" },
+  { name:"Power Bat",   cost:300, bonus:0.08, color:"#ff8a3d" },
+  { name:"Gold Bat",    cost:800, bonus:0.15, color:"#ffd94d" }
+];
+const MISSIONS = [
+  { id:"sixes3",    text:"Ek match mein 3 sixes",        reward:100, test:g => g.sixes >= 3 },
+  { id:"noWicket",  text:"Bina wicket khoye chase jeeto", reward:100, test:g => g.won && g.wicketsLeft === WICKETS },
+  { id:"chaseFast", text:"4+ balls baqi rehte jeeto",    reward:100, test:g => g.won && g.ballsLeft >= 4 },
+  { id:"score50",   text:"Ek match mein 50+ runs",        reward:150, test:g => g.score >= 50 },
+  { id:"sixes25",   text:"Total 25 sixes maro",           reward:200, test:() => save.totalSixes >= 25 }
+];
 try { Object.assign(save, JSON.parse(localStorage.getItem("csc_save") || "{}")); } catch(e) {}
 function persist() {
   try { localStorage.setItem("csc_save", JSON.stringify(save)); } catch(e) {}
@@ -321,6 +370,7 @@ const G = {
   prevState:null,
   level:save.level, target:30, score:0, ballsLeft:BALLS_PER_MATCH, wicketsLeft:WICKETS,
   history:[], sixes:0, combo:0, extraUsed:false, won:false,
+  dir:"straight", fielder:"off", daily:false,
   ball:null, flight:null, particles:[], shake:0, flash:0,
   readyTimer:0, bannerTimer:0, time:0, swingAnim:0, bowlerAnim:0
 };
@@ -334,11 +384,18 @@ function newMatch(level) {
   G.ball = null; G.flight = null; G.particles = [];
   updateHUD();
 }
-function startMatch(level) {
+function todayStr(){ return new Date().toISOString().slice(0,10); }
+function startMatch(level, daily) {
   newMatch(level);
+  G.daily = !!daily;
+  if (daily) {
+    const seed = Number(todayStr().replace(/-/g,"")) % 5;
+    G.target = 34 + seed * 3; updateHUD();
+  }
+  els.commentary.textContent = "";
   els.menu.classList.add("hidden"); els.result.classList.add("hidden"); els.pause.classList.add("hidden");
   G.state = "ready"; G.readyTimer = 0.9;
-  setHint("Level " + level + " — target " + G.target + " in 10 balls. Get ready!");
+  setHint((daily ? "Daily Challenge" : "Level " + level) + " — target " + G.target + " in 10 balls. Get ready!");
   els.hit.disabled = true;
 }
 function setHint(t){ els.hint.textContent = t; }
@@ -364,7 +421,10 @@ function bowlBall() {
   else if (roll < 0.56) type = "yorker";
   else if (roll < 0.66) type = "bouncer";
   const base = speedFor(G.level);
-  const speedMul = type === "fast" ? 1.28 : type === "slow" ? 0.78 : 1;
+  let speedMul = type === "fast" ? 1.28 : type === "slow" ? 0.78 : 1;
+  const pressure = G.ballsLeft <= 2 || (G.target - G.score <= 6 && G.ballsLeft <= 3);
+  if (pressure) speedMul *= 0.74;   // slow-mo tension on pressure balls
+  G.fielder = pick(["leg","straight","off","leg","off"]);
   G.ball = {
     type, p:0,                       // progress 0 (bowler) -> 1 (crease)
     dur: 1.15 / (base * speedMul),   // seconds to reach crease
@@ -375,7 +435,8 @@ function bowlBall() {
   };
   G.state = "bowling"; G.bowlerAnim = 1;
   els.hit.disabled = false;
-  setHint(type === "wide" ? "Wide ball aa rahi hai — chhor do!" :
+  setHint(pressure ? "Pressure ball… slow-mo! Fielder " + G.fielder.toUpperCase() + " par hai" :
+          type === "wide" ? "Wide ball aa rahi hai — chhor do!" :
           type === "fast" ? "Fast ball! Jaldi ready raho" :
           type === "slow" ? "Slow ball… timing sambhal ke" :
           type === "yorker" ? "Yorker! Ball pairon par aayegi" :
@@ -386,7 +447,9 @@ function bowlBall() {
 function swing() {
   if (G.state !== "bowling" || !G.ball || G.ball.swung) return;
   G.ball.swung = true; G.swingAnim = 1; sfx.swing();
-  const b = G.ball, dt = b.p - b.ideal, adt = Math.abs(dt);
+  const b = G.ball, dt = b.p - b.ideal;
+  const adt = Math.abs(dt) / (1 + BATS[save.bat].bonus);
+  const intoFielder = G.dir === G.fielder;
   let runs = 0, wicket = false, label = "", note = "", color = "#ffd94d";
 
   if (b.type === "wide") {
@@ -396,15 +459,21 @@ function swing() {
   } else if (adt <= 0.035) {
     runs = 6; label = "SIX!"; note = pick(["Perfect timing! Stadium ke bahar!","Kya shot hai! Seedha stands mein!","Timing king! Huge six!"]);
   } else if (adt <= 0.080) {
-    runs = Math.random() < 0.35 ? 6 : 4;
-    label = runs === 6 ? "SIX!" : "FOUR!";
-    note = runs === 6 ? "Zabardast! Boundary ke upar se!" : "Gap mein khela, chauka!";
-    color = runs === 6 ? "#ffd94d" : "#7dffb0";
+    if (intoFielder && Math.random() < 0.45) {
+      wicket = true; label = "CAUGHT!"; note = "Seedha fielder ke hath mein!"; color = "#ff6b6b";
+    } else {
+      runs = Math.random() < 0.35 ? 6 : 4;
+      label = runs === 6 ? "SIX!" : "FOUR!";
+      note = runs === 6 ? "Zabardast! Boundary ke upar se!" : "Gap mein khela, chauka!";
+      color = runs === 6 ? "#ffd94d" : "#7dffb0";
+    }
   } else if (adt <= 0.135) {
-    runs = pick([1,2,2,3]); label = runs + (runs === 1 ? " RUN" : " RUNS");
-    note = dt < 0 ? "Thoda jaldi khela" : "Thoda late ho gaya"; color = "#9fd4ff";
+    runs = intoFielder ? 1 : pick([2,2,3]);
+    label = runs + (runs === 1 ? " RUN" : " RUNS");
+    note = intoFielder ? "Fielder ne rok liya" : "Gap mein dhakela, achi running!";
+    color = "#9fd4ff";
   } else if (adt <= 0.200) {
-    if (Math.random() < 0.38) { wicket = true; label = "OUT!"; note = dt < 0 ? "Jaldi shot, catch ho gaya!" : "Late shot, stumps ur gaye!"; color = "#ff6b6b"; }
+    if (Math.random() < (intoFielder ? 0.55 : 0.38)) { wicket = true; label = "OUT!"; note = dt < 0 ? "Jaldi shot, catch ho gaya!" : "Late shot, stumps ur gaye!"; color = "#ff6b6b"; }
     else { runs = 1; label = "1 RUN"; note = "Edge laga, bach gaya!"; color = "#9fd4ff"; }
   } else {
     label = "MISS!"; note = dt < 0 ? "Bohat jaldi swing kiya" : "Bohat late!";
@@ -425,7 +494,7 @@ function noSwing() {
 
 function resolveBall(r) {
   els.hit.disabled = true;
-  const dir = r.dt < -0.03 ? -1 : r.dt > 0.03 ? 1 : (Math.random() < .5 ? -0.35 : 0.35);
+  const dir = G.dir === "leg" ? -1 : G.dir === "off" ? 1 : (Math.random() < .5 ? -0.3 : 0.3);
   G.flight = {
     t:0, dur: r.hit && r.runs > 0 ? 1.05 : 0.8,
     x0:0.5 + (G.ball ? G.ball.xOff * 0.35 : 0), y0:0.76,
@@ -450,6 +519,13 @@ function applyResult(f) {
                  f.runs === 4 ? {t:"4", c:"four"} :
                  f.runs > 0 ? {t:String(f.runs), c:"runs"} : {t:"•", c:"dotball"});
   updateHUD();
+  els.commentary.textContent = "🎙 " + pick(
+    f.runs === 6 ? ["Kya timing hai! Crowd pagal ho gaya!","Ball stadium se bahar! Zabardast shot!","Commentator bhi khara ho gaya!"] :
+    f.runs === 4 ? ["Boundary! Fielder sirf dekhta reh gaya.","Gap dhoondh liya, chauka pakka!"] :
+    f.wicket ? ["Wicket gir gaya! Stadium mein sannata.","Bowler ki jeet, batsman mayoos."] :
+    f.wide ? ["Wide ball, umpire ne hath phaila diye."] :
+    f.runs > 0 ? ["Scoreboard chalta raha, achi cricket.","Running between the wickets, pressure barh raha hai."] :
+                 ["Dot ball! Pressure batsman par hai."]);
   showBanner(f.label, f.note + (G.combo >= 2 && f.runs >= 4 ? "  🔥 x" + G.combo + " combo!" : ""), f.color);
 }
 
@@ -463,7 +539,22 @@ function afterBall() {
 
 function endMatch(won) {
   G.won = won; G.state = "result";
-  const coinsEarned = G.score + G.sixes * 10 + (won ? 50 + G.ballsLeft * 5 : 0);
+  save.matches++; save.totalSixes += G.sixes;
+  let missionCoins = 0; const doneNow = [];
+  for (const m of MISSIONS) {
+    if (!save.missionsDone[m.id] && m.test(G)) {
+      save.missionsDone[m.id] = true; missionCoins += m.reward; doneNow.push(m);
+    }
+  }
+  let dailyBonus = 0;
+  if (won && G.daily && save.dailyDone !== todayStr()) {
+    save.dailyDone = todayStr(); dailyBonus = 150;
+  }
+  const coinsEarned = G.score + G.sixes * 10 + (won ? 50 + G.ballsLeft * 5 : 0)
+                      + missionCoins + dailyBonus;
+  els.resMissions.textContent =
+    (doneNow.length ? "🎯 Mission complete: " + doneNow.map(m => m.text + " (+" + m.reward + ")").join(", ") + "  " : "") +
+    (dailyBonus ? "📅 Daily bonus +" + dailyBonus + " coins!" : "");
   save.coins += coinsEarned;
   if (G.score > save.best) save.best = G.score;
   if (won && G.level >= save.level) save.level = G.level + 1;
@@ -523,6 +614,17 @@ function refreshMenu() {
   els.menuBest.textContent = save.best;
   els.menuCoins.textContent = save.coins;
   els.mute.textContent = save.muted ? "🔇" : "🔊";
+  els.daily.textContent = save.dailyDone === todayStr()
+    ? "📅 DAILY CHALLENGE ✓ DONE" : "📅 DAILY CHALLENGE (+150)";
+  BATS.forEach((bat, i) => {
+    els.batBtns[i].textContent = (i === save.bat ? "✓ " : "") + bat.name +
+      (save.batsOwned[i] ? "" : " • " + bat.cost + " coins");
+    els.batBtns[i].classList.toggle("sel", i === save.bat);
+  });
+  const done = MISSIONS.filter(m => save.missionsDone[m.id]).length;
+  const next = MISSIONS.find(m => !save.missionsDone[m.id]);
+  els.menuMissions.textContent = "🎯 Missions " + done + "/" + MISSIONS.length +
+    (next ? " — next: " + next.text + " (+" + next.reward + " coins)" : " — sab complete!");
 }
 function pauseGame(auto) {
   if (G.state === "menu" || G.state === "result" || G.state === "paused") return;
@@ -544,6 +646,26 @@ function toMenu() {
 }
 
 $("playBtn").addEventListener("click", () => { audio(); sfx.click(); startMatch(save.level); });
+els.daily.addEventListener("click", () => { audio(); sfx.click(); startMatch(save.level, true); });
+function setDir(d) {
+  G.dir = d;
+  for (const k in els.dirBtns) els.dirBtns[k].classList.toggle("sel", k === d);
+}
+for (const k in els.dirBtns) {
+  els.dirBtns[k].addEventListener("pointerdown", e => { e.preventDefault(); audio(); setDir(k); sfx.click(); });
+}
+BATS.forEach((bat, i) => {
+  els.batBtns[i].addEventListener("click", () => {
+    audio();
+    if (save.batsOwned[i]) { save.bat = i; toast(bat.name + " select ho gaya"); }
+    else if (save.coins >= bat.cost) {
+      save.coins -= bat.cost; save.batsOwned[i] = true; save.bat = i;
+      toast(bat.name + " unlock! Timing window +" + Math.round(bat.bonus * 100) + "%");
+      sfx.win();
+    } else { toast(bat.name + " ke liye " + bat.cost + " coins chahiye, abhi " + save.coins + " hain"); return; }
+    persist(); refreshMenu(); sfx.click();
+  });
+});
 $("nextBtn").addEventListener("click", () => { sfx.click(); startMatch(G.won ? G.level + 1 : G.level); });
 $("againBtn").addEventListener("click", () => { sfx.click(); startMatch(G.level); });
 $("menuBtn").addEventListener("click", () => { sfx.click(); toMenu(); });
@@ -604,6 +726,9 @@ els.hit.addEventListener("pointerdown", pressHit);
 canvas.addEventListener("pointerdown", e => { if (G.state === "bowling") pressHit(e); });
 window.addEventListener("keydown", e => {
   if (e.code === "Space" || e.code === "ArrowUp") { e.preventDefault(); if (!e.repeat) pressHit(); }
+  if (e.code === "ArrowLeft") setDir("leg");
+  if (e.code === "ArrowRight") setDir("off");
+  if (e.code === "ArrowDown") setDir("straight");
   if (e.code === "KeyP" || e.code === "Escape") { G.state === "paused" ? resumeGame() : pauseGame(false); }
   if (e.code === "KeyM") els.mute.click();
 });
@@ -766,7 +891,7 @@ function drawBatsman() {
   ctx.save(); ctx.translate(hx, hy); ctx.rotate(batA);
   ctx.fillStyle = "#5a3a1a"; rr(-2.4 * s, -16 * s, 4.8 * s, 17 * s, 2 * s); ctx.fill();
   const bg = ctx.createLinearGradient(0, 0, 0, 52 * s);
-  bg.addColorStop(0, "#f0d29a"); bg.addColorStop(1, "#c99e58");
+  bg.addColorStop(0, "#f0d29a"); bg.addColorStop(1, BATS[save.bat].color);
   ctx.fillStyle = bg; rr(-6.5 * s, 0, 13 * s, 52 * s, 5 * s); ctx.fill();
   ctx.fillStyle = "#0e7a3d"; rr(-6.5 * s, 30 * s, 13 * s, 9 * s, 3 * s); ctx.fill();
   ctx.restore();
@@ -804,6 +929,27 @@ function drawBall(x, y, r, spin) {
   ctx.restore(); ctx.setLineDash([]);
 }
 
+function drawFielders() {
+  if (G.state !== "bowling" && G.state !== "ready") return;
+  const pos = { leg:[0.13,0.52], straight:[0.5,0.395], off:[0.87,0.52] };
+  for (const k in pos) {
+    const x = pos[k][0] * W, y = pos[k][1] * H, s = W / 400;
+    const active = k === G.fielder;
+    if (active) {
+      ctx.beginPath(); ctx.arc(x, y - 14 * s, 21 * s, 0, 6.283);
+      ctx.strokeStyle = "rgba(255,80,80,.95)"; ctx.lineWidth = 3; ctx.setLineDash([6,4]); ctx.stroke(); ctx.setLineDash([]);
+    }
+    ctx.lineCap = "round";
+    ctx.lineWidth = 5 * s; ctx.strokeStyle = "#f2f2f2";
+    ctx.beginPath(); ctx.moveTo(x, y - 12 * s); ctx.lineTo(x - 7 * s, y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x, y - 12 * s); ctx.lineTo(x + 7 * s, y); ctx.stroke();
+    ctx.lineWidth = 9 * s; ctx.strokeStyle = active ? "#d92b2b" : "#1e7fd9";
+    ctx.beginPath(); ctx.moveTo(x, y - 12 * s); ctx.lineTo(x, y - 28 * s); ctx.stroke();
+    circle(x, y - 35 * s, 7 * s, "#e8b08a");
+    ctx.fillStyle = active ? "#d92b2b" : "#1e7fd9";
+    ctx.beginPath(); ctx.arc(x, y - 37 * s, 7 * s, Math.PI, 0); ctx.fill();
+  }
+}
 function drawRing() {
   if (G.state !== "bowling" || !G.ball) return;
   const b = G.ball;
@@ -847,6 +993,7 @@ function draw(dt) {
   drawStadium();
   drawStumps(W * .535, H * .845, W / 400 * 1.35, !!(G.flight && G.flight.wicket && G.flight.t > .18));
   drawStumps(W / 2, H * .452, W / 400 * .8, false);
+  drawFielders();
   drawBowler();
   drawRing();
   drawBatsman();
