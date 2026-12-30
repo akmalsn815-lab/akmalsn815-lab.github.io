@@ -306,7 +306,7 @@ const els = {
 /* ---------------- Save data ---------------- */
 const save = { level:1, best:0, coins:0, muted:false, bat:0,
                batsOwned:[true,false,false], missionsDone:{}, dailyDone:"",
-               totalSixes:0, matches:0, team:0, mode:"quick", diff:"normal", champ:0 };
+               totalSixes:0, matches:0, team:0, mode:"quick", diff:"easy", champ:0 };
 const TEAMS = [
   { code:"PAK", color:"#0a7a3d", trim:"#ffffff" },
   { code:"IND", color:"#1e6fd9", trim:"#ff9933" },
@@ -412,7 +412,7 @@ const G = {
   ball:null, flight:null, particles:[], shake:0, flash:0,
   readyTimer:0, bannerTimer:0, time:0, swingAnim:0, bowlerAnim:0
 };
-function targetFor(level){ return 24 + level * 6; }              // L1=30, L2=36 ...
+function targetFor(level){ return 14 + level * 6; }              // L1=20, L2=26, L3=32 ...
 function speedFor(level){ return Math.min(1.35, 0.88 + level * 0.04); } // deliveries/sec factor
 
 function newMatch(level) {
@@ -483,7 +483,7 @@ function bowlBall() {
           type === "slow" ? "Slow ball… timing sambhal ke" :
           type === "yorker" ? "Yorker! Ball pairon par aayegi" :
           type === "bouncer" ? "Bouncer! Upar se aayegi" :
-          "Ball ring par aaye to HIT dabao");
+          "Safed ring gold ring ke barabar ho to HIT karo!");
 }
 
 function swing() {
@@ -515,7 +515,7 @@ function swing() {
     note = intoFielder ? "Fielder ne rok liya" : "Gap mein dhakela, achi running!";
     color = "#9fd4ff";
   } else if (adt <= 0.300) {
-    if (Math.random() < (intoFielder ? 0.55 : 0.38)) { wicket = true; label = "OUT!"; note = dt < 0 ? "Jaldi shot, catch ho gaya!" : "Late shot, stumps ur gaye!"; color = "#ff6b6b"; }
+    if (Math.random() < (intoFielder ? 0.40 : 0.22)) { wicket = true; label = "OUT!"; note = dt < 0 ? "Jaldi shot, catch ho gaya!" : "Late shot, stumps ur gaye!"; color = "#ff6b6b"; }
     else { runs = 1; label = "1 RUN"; note = "Edge laga, bach gaya!"; color = "#9fd4ff"; }
   } else {
     label = "MISS!"; note = dt < 0 ? "Bohat jaldi swing kiya" : "Bohat late!";
