@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Cricket Six Challenge</title>
-<meta name="description" content="Chase the target in 10 balls. Time your shot perfectly and smash huge sixes in this fast cricket timing game.">
+<meta name="description" content="Chase the target in 11 balls. Time your shot perfectly and smash huge sixes in this fast cricket timing game.">
 <meta name="theme-color" content="#062b1a">
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -188,7 +188,7 @@
     <div id="scorebar">
       <div class="pill" id="scorePill">
         <div class="big"><span id="scoreVal">0</span>/<span id="targetVal">30</span></div>
-        <div class="sub" id="needLine">Target 30 in 10 balls</div>
+        <div class="sub" id="needLine">Target 10 in 11 balls</div>
       </div>
       <div class="pill" id="levelPill">
         <div class="big" id="levelVal">LV 1</div>
@@ -216,7 +216,7 @@
   <div class="overlay" id="menuOverlay">
     <div class="logoBall"></div>
     <h1 class="title">CRICKET<br><span class="gold">SIX CHALLENGE</span></h1>
-    <p class="tagline">Chase the target in just 10 balls. Perfect timing = huge SIX!</p>
+    <p class="tagline">Chase the target in just 11 balls. Perfect timing = huge SIX!</p>
     <div class="statsRow">
       <div class="stat"><div class="v" id="menuLevel">1</div><div class="k">LEVEL</div></div>
       <div class="stat"><div class="v" id="menuBest">0</div><div class="k">BEST SCORE</div></div>
@@ -402,17 +402,17 @@ const sfx = {
 };
 
 /* ---------------- Game state ---------------- */
-const BALLS_PER_MATCH = 10, WICKETS = 3;
+const BALLS_PER_MATCH = 11, WICKETS = 3;
 const G = {
   state:"menu",           // menu | ready | bowling | flight | banner | result | paused
   prevState:null,
-  level:save.level, target:30, score:0, ballsLeft:BALLS_PER_MATCH, wicketsLeft:WICKETS,
+  level:save.level, target:10, score:0, ballsLeft:BALLS_PER_MATCH, wicketsLeft:WICKETS,
   history:[], sixes:0, combo:0, extraUsed:false, won:false,
   dir:"straight", fielder:"off", daily:false, swipePower:1,
   ball:null, flight:null, particles:[], shake:0, flash:0,
   readyTimer:0, bannerTimer:0, time:0, swingAnim:0, bowlerAnim:0
 };
-function targetFor(level){ return 14 + level * 6; }              // L1=20, L2=26, L3=32 ...
+function targetFor(level){ return 7 + level * 3; }               // L1=10, L2=13, L3=16 ...
 function speedFor(level){ return Math.min(1.35, 0.88 + level * 0.04); } // deliveries/sec factor
 
 function newMatch(level) {
@@ -437,7 +437,7 @@ function startMatch(level, daily) {
   G.state = "ready"; G.readyTimer = 0.9;
   setHint((daily ? "Daily Challenge" :
            save.mode === "champ" ? "🏆 " + CHAMP_STAGES[save.champ] + " — " + TEAMS[save.team].code :
-           "Level " + level) + " — target " + G.target + " in 10 balls. Get ready!");
+           "Level " + level) + " — target " + G.target + " in 11 balls. Get ready!");
   els.hit.disabled = true;
 }
 function setHint(t){ els.hint.textContent = t; }
