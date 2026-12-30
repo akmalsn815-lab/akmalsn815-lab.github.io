@@ -204,7 +204,7 @@
 
   <div id="controls">
     <div id="commentary"></div>
-    <div id="hint">Swipe or tap HIT when the ball reaches the ring</div>
+    <div id="hint">Safed ring gold ring ke barabar ho to HIT karo!</div>
     <div id="dirRow">
       <button class="dirBtn" id="dirLeg">◀ LEG</button>
       <button class="dirBtn sel" id="dirStraight">STRAIGHT</button>
@@ -413,7 +413,7 @@ const G = {
   readyTimer:0, bannerTimer:0, time:0, swingAnim:0, bowlerAnim:0
 };
 function targetFor(level){ return 24 + level * 6; }              // L1=30, L2=36 ...
-function speedFor(level){ return Math.min(1.55, 0.92 + level * 0.055); } // deliveries/sec factor
+function speedFor(level){ return Math.min(1.35, 0.88 + level * 0.04); } // deliveries/sec factor
 
 function newMatch(level) {
   G.level = level; G.target = targetFor(level);
@@ -469,7 +469,7 @@ function bowlBall() {
   G.fielder = pick(["leg","straight","off","leg","off"]);
   G.ball = {
     type, p:0,                       // progress 0 (bowler) -> 1 (crease)
-    dur: 1.15 / (base * speedMul),   // seconds to reach crease
+    dur: 1.55 / (base * speedMul),   // seconds to reach crease
     xOff: type === "wide" ? (Math.random() < .5 ? -1 : 1) * 0.30 : (Math.random() - .5) * 0.14,
     swing:(Math.random() - .5) * 0.10,
     ideal: type === "yorker" ? 0.97 : type === "bouncer" ? 0.86 : 0.92,
@@ -495,12 +495,12 @@ function swing() {
   let runs = 0, wicket = false, label = "", note = "", color = "#ffd94d";
 
   if (b.type === "wide") {
-    if (adt <= 0.05) { runs = 4; label = "FOUR!"; note = "Wide ko bhi boundary bhej diya!"; color = "#7dffb0"; }
+    if (adt <= 0.08) { runs = 4; label = "FOUR!"; note = "Wide ko bhi boundary bhej diya!"; color = "#7dffb0"; }
     else if (Math.random() < 0.55) { wicket = true; label = "OUT!"; note = "Wide par bat laga, keeper ne pakar liya"; color = "#ff6b6b"; }
     else { runs = 0; label = "MISS!"; note = "Wide thi, chhorna chahiye tha"; color = "#ffffff"; }
-  } else if (adt <= 0.035) {
+  } else if (adt <= 0.065) {
     runs = 6; label = "SIX!"; note = pick(["Perfect timing! Stadium ke bahar!","Kya shot hai! Seedha stands mein!","Timing king! Huge six!"]);
-  } else if (adt <= 0.080) {
+  } else if (adt <= 0.130) {
     if (intoFielder && Math.random() < 0.45) {
       wicket = true; label = "CAUGHT!"; note = "Seedha fielder ke hath mein!"; color = "#ff6b6b";
     } else {
@@ -509,12 +509,12 @@ function swing() {
       note = runs === 6 ? "Zabardast! Boundary ke upar se!" : "Gap mein khela, chauka!";
       color = runs === 6 ? "#ffd94d" : "#7dffb0";
     }
-  } else if (adt <= 0.135) {
+  } else if (adt <= 0.210) {
     runs = intoFielder ? 1 : (G.swipePower > 1.15 && Math.random() < 0.4 ? 4 : pick([2,2,3]));
     label = runs + (runs === 1 ? " RUN" : " RUNS");
     note = intoFielder ? "Fielder ne rok liya" : "Gap mein dhakela, achi running!";
     color = "#9fd4ff";
-  } else if (adt <= 0.200) {
+  } else if (adt <= 0.300) {
     if (Math.random() < (intoFielder ? 0.55 : 0.38)) { wicket = true; label = "OUT!"; note = dt < 0 ? "Jaldi shot, catch ho gaya!" : "Late shot, stumps ur gaye!"; color = "#ff6b6b"; }
     else { runs = 1; label = "1 RUN"; note = "Edge laga, bach gaya!"; color = "#9fd4ff"; }
   } else {
@@ -997,7 +997,7 @@ function ballPos(b) {
   const p = Math.min(1.08, b.p);
   const x = 0.5 + b.xOff * p + Math.sin(p * Math.PI) * b.swing;
   const y = 0.415 + (0.775 - 0.415) * Math.pow(p, 1.12);
-  const r = (4.5 + 13 * p) * (W / 400);
+  const r = (7 + 17 * p) * (W / 400);
   return { x:x * W, y:y * H, r, p };
 }
 function drawBall(x, y, r, spin) {
@@ -1040,9 +1040,15 @@ function drawRing() {
   const b = G.ball;
   const cx = (0.5 + b.xOff * b.ideal + Math.sin(b.ideal * Math.PI) * b.swing) * W;
   const cy = (0.415 + (0.775 - 0.415) * Math.pow(b.ideal, 1.12)) * H;
-  const inWindow = Math.abs(b.p - b.ideal) <= 0.045;
+  const inWindow = Math.abs(b.p - b.ideal) <= 0.10;
   const pulse = 1 + Math.sin(G.time * 9) * .07;
-  const r = 30 * (W / 400) * pulse;
+  const r = 42 * (W / 400) * pulse;
+  ctx.beginPath(); ctx.moveTo(W * .5, H * .43); ctx.lineTo(cx, cy);
+  ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.lineWidth = 2; ctx.setLineDash([5,7]); ctx.stroke(); ctx.setLineDash([]);
+  const conv = Math.max(0, 1 - b.p / b.ideal);
+  ctx.beginPath(); ctx.arc(cx, cy, r + conv * 130 * (W / 400), 0, 6.283);
+  ctx.strokeStyle = inWindow ? "rgba(125,255,176,.95)" : "rgba(255,255,255,.75)";
+  ctx.lineWidth = 3; ctx.stroke();
   ctx.beginPath(); ctx.arc(cx, cy, r, 0, 6.283);
   ctx.strokeStyle = inWindow ? "#7dffb0" : "rgba(255,217,77,.95)";
   ctx.lineWidth = inWindow ? 6 : 4; ctx.stroke();
@@ -1050,7 +1056,7 @@ function drawRing() {
   ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 2; ctx.stroke();
   if (inWindow) {
     ctx.fillStyle = "#7dffb0"; ctx.font = "900 " + Math.round(W * .045) + "px system-ui, sans-serif";
-    ctx.textAlign = "center"; ctx.fillText("NOW!", cx, cy - r - 10);
+    ctx.textAlign = "center"; ctx.fillText("HIT NOW!", cx, cy - r - 12);
   }
 }
 
