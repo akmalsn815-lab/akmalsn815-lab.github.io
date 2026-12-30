@@ -86,8 +86,9 @@
   #controls {
     position:absolute; left:0; right:0; bottom:0; z-index:5;
     padding:10px 14px calc(14px + env(safe-area-inset-bottom));
-    display:flex; flex-direction:column; align-items:center; gap:8px;
+    display:flex; flex-direction:column; align-items:center; gap:8px; pointer-events:none;
   }
+  #controls button { pointer-events:auto; }
   #hint { font-size:13px; font-weight:700; text-shadow:0 2px 6px rgba(0,0,0,.7); min-height:18px; text-align:center; }
   #hitBtn {
     width:min(78%, 340px); height:74px; border:none; border-radius:20px; cursor:pointer;
@@ -108,14 +109,14 @@
   .dirBtn:active { transform:scale(.96); }
   #commentary { font-size:13px; font-style:italic; font-weight:600; min-height:17px; text-align:center;
     color:#ffe9a8; text-shadow:0 2px 6px rgba(0,0,0,.75); }
-  .batRow { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; justify-content:center; }
+  .batRow { display:flex; gap:8px; margin-top:9px; flex-wrap:wrap; justify-content:center; }
   .batBtn {
     border-radius:13px; cursor:pointer; font-weight:800; font-size:13px; padding:10px 13px;
     background:rgba(255,255,255,.12); color:#fff; border:2px solid rgba(255,255,255,.35);
   }
   .batBtn.sel { border-color:#ffd94d; background:rgba(255,179,0,.25); }
   .batBtn:active { transform:scale(.96); }
-  .selRow { display:flex; gap:6px; margin-top:10px; flex-wrap:wrap; justify-content:center; align-items:center; }
+  .selRow { display:flex; gap:6px; margin-top:8px; flex-wrap:wrap; justify-content:center; align-items:center; }
   .selLabel { width:100%; font-size:11px; font-weight:900; letter-spacing:2px; opacity:.85; }
   .selBtn {
     border-radius:11px; cursor:pointer; font-weight:900; font-size:12px; padding:8px 11px;
@@ -128,12 +129,13 @@
   /* ---------- Overlays ---------- */
   .overlay {
     position:absolute; inset:0; z-index:10; display:flex; flex-direction:column;
-    align-items:center; justify-content:center; text-align:center; padding:24px;
+    align-items:center; justify-content:flex-start; text-align:center; padding:18px 20px 26px;
+    overflow-y:auto; -webkit-overflow-scrolling:touch;
     background:linear-gradient(180deg, rgba(3,23,14,.55), rgba(3,23,14,.88));
   }
   .overlay.hidden { display:none; }
   .logoBall {
-    width:92px; height:92px; border-radius:50%; margin-bottom:10px;
+    width:54px; height:54px; border-radius:50%; margin-bottom:10px;
     background:radial-gradient(circle at 32% 30%, #ff8a7a, #d92b2b 58%, #8f1414);
     box-shadow:0 14px 30px rgba(0,0,0,.5), inset -10px -12px 24px rgba(0,0,0,.35);
     position:relative;
@@ -144,10 +146,10 @@
   }
   .logoBall::before { left:8%; border-right:none; }
   .logoBall::after { right:8%; border-left:none; }
-  h1.title { font-size:44px; font-weight:900; line-height:1.02; letter-spacing:1px; text-shadow:0 4px 0 rgba(0,0,0,.3); }
+  h1.title { font-size:33px; font-weight:900; line-height:1.02; letter-spacing:1px; text-shadow:0 4px 0 rgba(0,0,0,.3); }
   h1.title .gold { color:#ffd94d; }
-  .tagline { margin:10px 0 4px; font-size:16px; font-weight:600; opacity:.95; max-width:340px; }
-  .statsRow { display:flex; gap:8px; margin:16px 0 4px; flex-wrap:wrap; justify-content:center; }
+  .tagline { margin:7px 0 2px; font-size:14px; font-weight:600; opacity:.95; max-width:340px; }
+  .statsRow { display:flex; gap:8px; margin:10px 0 2px; flex-wrap:wrap; justify-content:center; }
   .stat {
     background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.25);
     border-radius:14px; padding:8px 14px; min-width:92px;
@@ -156,7 +158,7 @@
   .stat .k { font-size:10px; font-weight:700; letter-spacing:1px; opacity:.85; }
   .btn {
     border:none; cursor:pointer; border-radius:16px; font-weight:900; letter-spacing:1px;
-    padding:16px 34px; font-size:20px; margin-top:14px; width:min(84%,320px);
+    padding:14px 34px; font-size:20px; margin-top:12px; width:min(84%,320px);
   }
   .btn.primary { background:linear-gradient(180deg,#ffe066,#ffb300); color:#2a1a00; box-shadow:0 7px 0 #b87a00, 0 14px 26px rgba(0,0,0,.4); }
   .btn.primary:active { transform:translateY(5px); box-shadow:0 2px 0 #b87a00; }
@@ -164,7 +166,7 @@
   .btn.ghost:active { transform:scale(.97); }
   .btn.reward { background:linear-gradient(180deg,#5ee08a,#19b36b); color:#04331a; box-shadow:0 7px 0 #0d7a44, 0 14px 26px rgba(0,0,0,.4); font-size:17px; }
   .btn.reward:active { transform:translateY(5px); box-shadow:0 2px 0 #0d7a44; }
-  .howto { margin-top:18px; font-size:13.5px; line-height:1.65; opacity:.95; max-width:350px; }
+  .howto { margin-top:12px; font-size:12.5px; line-height:1.65; opacity:.95; max-width:350px; }
   .howto b { color:#ffd94d; }
   #resultTitle { font-size:42px; font-weight:900; letter-spacing:1px; text-shadow:0 4px 0 rgba(0,0,0,.3); }
   #stars { font-size:44px; letter-spacing:8px; margin:6px 0 2px; color:#ffd94d; text-shadow:0 3px 10px rgba(0,0,0,.5); }
@@ -220,6 +222,8 @@
       <div class="stat"><div class="v" id="menuBest">0</div><div class="k">BEST SCORE</div></div>
       <div class="stat"><div class="v" id="menuCoins">0</div><div class="k">COINS</div></div>
     </div>
+    <button class="btn primary" id="playBtn">▶ PLAY</button>
+    <button class="btn reward" id="dailyBtn">📅 DAILY CHALLENGE</button>
     <div class="selRow" id="teamRow"><div class="selLabel">APNI TEAM CHUNO</div></div>
     <div class="selRow" id="modeRow"><div class="selLabel">MODE</div>
       <button class="selBtn" id="modeQuick">⚡ QUICK MATCH</button>
@@ -230,8 +234,6 @@
       <button class="selBtn" id="diffNormal">NORMAL</button>
       <button class="selBtn" id="diffPro">PRO</button>
     </div>
-    <button class="btn primary" id="playBtn">▶ PLAY</button>
-    <button class="btn reward" id="dailyBtn">📅 DAILY CHALLENGE</button>
     <div class="batRow">
       <button class="batBtn" id="bat0"></button>
       <button class="batBtn" id="bat1"></button>
