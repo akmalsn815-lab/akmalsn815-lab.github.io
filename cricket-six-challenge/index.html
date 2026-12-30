@@ -115,6 +115,15 @@
   }
   .batBtn.sel { border-color:#ffd94d; background:rgba(255,179,0,.25); }
   .batBtn:active { transform:scale(.96); }
+  .selRow { display:flex; gap:6px; margin-top:10px; flex-wrap:wrap; justify-content:center; align-items:center; }
+  .selLabel { width:100%; font-size:11px; font-weight:900; letter-spacing:2px; opacity:.85; }
+  .selBtn {
+    border-radius:11px; cursor:pointer; font-weight:900; font-size:12px; padding:8px 11px;
+    background:rgba(255,255,255,.12); color:#fff; border:2px solid rgba(255,255,255,.35);
+  }
+  .selBtn.sel { border-color:#ffd94d; background:rgba(255,179,0,.30); }
+  .selBtn:active { transform:scale(.95); }
+  .teamBtn { min-width:52px; }
 
   /* ---------- Overlays ---------- */
   .overlay {
@@ -193,7 +202,7 @@
 
   <div id="controls">
     <div id="commentary"></div>
-    <div id="hint">Tap HIT when the ball reaches the ring</div>
+    <div id="hint">Swipe or tap HIT when the ball reaches the ring</div>
     <div id="dirRow">
       <button class="dirBtn" id="dirLeg">◀ LEG</button>
       <button class="dirBtn sel" id="dirStraight">STRAIGHT</button>
@@ -211,6 +220,16 @@
       <div class="stat"><div class="v" id="menuBest">0</div><div class="k">BEST SCORE</div></div>
       <div class="stat"><div class="v" id="menuCoins">0</div><div class="k">COINS</div></div>
     </div>
+    <div class="selRow" id="teamRow"><div class="selLabel">APNI TEAM CHUNO</div></div>
+    <div class="selRow" id="modeRow"><div class="selLabel">MODE</div>
+      <button class="selBtn" id="modeQuick">⚡ QUICK MATCH</button>
+      <button class="selBtn" id="modeChamp">🏆 CHAMPIONSHIP</button>
+    </div>
+    <div class="selRow" id="diffRow"><div class="selLabel">DIFFICULTY</div>
+      <button class="selBtn" id="diffEasy">EASY</button>
+      <button class="selBtn" id="diffNormal">NORMAL</button>
+      <button class="selBtn" id="diffPro">PRO</button>
+    </div>
     <button class="btn primary" id="playBtn">▶ PLAY</button>
     <button class="btn reward" id="dailyBtn">📅 DAILY CHALLENGE</button>
     <div class="batRow">
@@ -220,7 +239,8 @@
     </div>
     <p class="howto" id="menuMissions"></p>
     <p class="howto">
-      Ball ring tak aaye to <b>HIT</b> dabao. Perfect timing par <b>SIX</b>!<br>
+      Ball ring tak aaye to <b>swipe karo</b> (left / right / up) ya <b>HIT</b> dabao.<br>
+      Swipe ki direction = shot ki direction, zor se swipe = zyada power!<br>
       Shot ki <b>direction</b> chuno — laal ring wala fielder jidhar hai, udhar catch ka risk hai.<br>
       Wide ball ko chhor do, free run milega!
     </p>
@@ -276,13 +296,29 @@ const els = {
   commentary:$("commentary"), daily:$("dailyBtn"), menuMissions:$("menuMissions"),
   resMissions:$("resMissions"),
   dirBtns:{ leg:$("dirLeg"), straight:$("dirStraight"), off:$("dirOff") },
-  batBtns:[$("bat0"), $("bat1"), $("bat2")]
+  batBtns:[$("bat0"), $("bat1"), $("bat2")],
+  teamRow:$("teamRow"), modeQuick:$("modeQuick"), modeChamp:$("modeChamp"),
+  diffBtns:{ easy:$("diffEasy"), normal:$("diffNormal"), pro:$("diffPro") }
 };
 
 /* ---------------- Save data ---------------- */
 const save = { level:1, best:0, coins:0, muted:false, bat:0,
                batsOwned:[true,false,false], missionsDone:{}, dailyDone:"",
-               totalSixes:0, matches:0 };
+               totalSixes:0, matches:0, team:0, mode:"quick", diff:"normal", champ:0 };
+const TEAMS = [
+  { code:"PAK", color:"#0a7a3d", trim:"#ffffff" },
+  { code:"IND", color:"#1e6fd9", trim:"#ff9933" },
+  { code:"BAN", color:"#046a38", trim:"#f42a41" },
+  { code:"SRL", color:"#0b2a6b", trim:"#ffbe29" },
+  { code:"AUS", color:"#f7c948", trim:"#0a7a3d" },
+  { code:"ENG", color:"#7fd4f7", trim:"#0b2a6b" }
+];
+const DIFFS = {
+  easy:   { speed:0.85, window:1.25 },
+  normal: { speed:1.00, window:1.00 },
+  pro:    { speed:1.18, window:0.85 }
+};
+const CHAMP_STAGES = ["Quarter Final", "Semi Final", "FINAL"];
 const BATS = [
   { name:"Classic Bat", cost:0,   bonus:0,    color:"#c99e58" },
   { name:"Power Bat",   cost:300, bonus:0.08, color:"#ff8a3d" },
@@ -370,7 +406,7 @@ const G = {
   prevState:null,
   level:save.level, target:30, score:0, ballsLeft:BALLS_PER_MATCH, wicketsLeft:WICKETS,
   history:[], sixes:0, combo:0, extraUsed:false, won:false,
-  dir:"straight", fielder:"off", daily:false,
+  dir:"straight", fielder:"off", daily:false, swipePower:1,
   ball:null, flight:null, particles:[], shake:0, flash:0,
   readyTimer:0, bannerTimer:0, time:0, swingAnim:0, bowlerAnim:0
 };
@@ -391,11 +427,15 @@ function startMatch(level, daily) {
   if (daily) {
     const seed = Number(todayStr().replace(/-/g,"")) % 5;
     G.target = 34 + seed * 3; updateHUD();
+  } else if (save.mode === "champ") {
+    G.target += save.champ * 8; updateHUD();
   }
   els.commentary.textContent = "";
   els.menu.classList.add("hidden"); els.result.classList.add("hidden"); els.pause.classList.add("hidden");
   G.state = "ready"; G.readyTimer = 0.9;
-  setHint((daily ? "Daily Challenge" : "Level " + level) + " — target " + G.target + " in 10 balls. Get ready!");
+  setHint((daily ? "Daily Challenge" :
+           save.mode === "champ" ? "🏆 " + CHAMP_STAGES[save.champ] + " — " + TEAMS[save.team].code :
+           "Level " + level) + " — target " + G.target + " in 10 balls. Get ready!");
   els.hit.disabled = true;
 }
 function setHint(t){ els.hint.textContent = t; }
@@ -421,7 +461,7 @@ function bowlBall() {
   else if (roll < 0.56) type = "yorker";
   else if (roll < 0.66) type = "bouncer";
   const base = speedFor(G.level);
-  let speedMul = type === "fast" ? 1.28 : type === "slow" ? 0.78 : 1;
+  let speedMul = (type === "fast" ? 1.28 : type === "slow" ? 0.78 : 1) * DIFFS[save.diff].speed;
   const pressure = G.ballsLeft <= 2 || (G.target - G.score <= 6 && G.ballsLeft <= 3);
   if (pressure) speedMul *= 0.74;   // slow-mo tension on pressure balls
   G.fielder = pick(["leg","straight","off","leg","off"]);
@@ -448,7 +488,7 @@ function swing() {
   if (G.state !== "bowling" || !G.ball || G.ball.swung) return;
   G.ball.swung = true; G.swingAnim = 1; sfx.swing();
   const b = G.ball, dt = b.p - b.ideal;
-  const adt = Math.abs(dt) / (1 + BATS[save.bat].bonus);
+  const adt = Math.abs(dt) / ((1 + BATS[save.bat].bonus) * DIFFS[save.diff].window);
   const intoFielder = G.dir === G.fielder;
   let runs = 0, wicket = false, label = "", note = "", color = "#ffd94d";
 
@@ -462,13 +502,13 @@ function swing() {
     if (intoFielder && Math.random() < 0.45) {
       wicket = true; label = "CAUGHT!"; note = "Seedha fielder ke hath mein!"; color = "#ff6b6b";
     } else {
-      runs = Math.random() < 0.35 ? 6 : 4;
+      runs = Math.random() < 0.20 + 0.30 * Math.min(1, G.swipePower) ? 6 : 4;
       label = runs === 6 ? "SIX!" : "FOUR!";
       note = runs === 6 ? "Zabardast! Boundary ke upar se!" : "Gap mein khela, chauka!";
       color = runs === 6 ? "#ffd94d" : "#7dffb0";
     }
   } else if (adt <= 0.135) {
-    runs = intoFielder ? 1 : pick([2,2,3]);
+    runs = intoFielder ? 1 : (G.swipePower > 1.15 && Math.random() < 0.4 ? 4 : pick([2,2,3]));
     label = runs + (runs === 1 ? " RUN" : " RUNS");
     note = intoFielder ? "Fielder ne rok liya" : "Gap mein dhakela, achi running!";
     color = "#9fd4ff";
@@ -546,6 +586,12 @@ function endMatch(won) {
       save.missionsDone[m.id] = true; missionCoins += m.reward; doneNow.push(m);
     }
   }
+  let champNote = "";
+  if (!G.daily && save.mode === "champ") {
+    if (won && save.champ < 2) { save.champ++; champNote = "🏆 " + CHAMP_STAGES[save.champ] + " mein pohanch gaye!"; }
+    else if (won && save.champ === 2) { save.champ = 0; missionCoins += 500; champNote = "🏆 CHAMPION! Trophy + 500 coins!"; }
+    else champNote = "🏆 " + CHAMP_STAGES[save.champ] + " dobara try karo";
+  }
   let dailyBonus = 0;
   if (won && G.daily && save.dailyDone !== todayStr()) {
     save.dailyDone = todayStr(); dailyBonus = 150;
@@ -554,7 +600,7 @@ function endMatch(won) {
                       + missionCoins + dailyBonus;
   els.resMissions.textContent =
     (doneNow.length ? "🎯 Mission complete: " + doneNow.map(m => m.text + " (+" + m.reward + ")").join(", ") + "  " : "") +
-    (dailyBonus ? "📅 Daily bonus +" + dailyBonus + " coins!" : "");
+    (dailyBonus ? "📅 Daily bonus +" + dailyBonus + " coins!  " : "") + champNote;
   save.coins += coinsEarned;
   if (G.score > save.best) save.best = G.score;
   if (won && G.level >= save.level) save.level = G.level + 1;
@@ -621,6 +667,12 @@ function refreshMenu() {
       (save.batsOwned[i] ? "" : " • " + bat.cost + " coins");
     els.batBtns[i].classList.toggle("sel", i === save.bat);
   });
+  els.modeQuick.classList.toggle("sel", save.mode === "quick");
+  els.modeChamp.classList.toggle("sel", save.mode === "champ");
+  els.modeChamp.textContent = "🏆 CHAMPIONSHIP" + (save.champ ? " • " + CHAMP_STAGES[save.champ] : "");
+  for (const k in els.diffBtns) els.diffBtns[k].classList.toggle("sel", save.diff === k);
+  document.querySelectorAll(".teamBtn").forEach((b, i) =>
+    b.classList.toggle("sel", save.team === i));
   const done = MISSIONS.filter(m => save.missionsDone[m.id]).length;
   const next = MISSIONS.find(m => !save.missionsDone[m.id]);
   els.menuMissions.textContent = "🎯 Missions " + done + "/" + MISSIONS.length +
@@ -647,6 +699,18 @@ function toMenu() {
 
 $("playBtn").addEventListener("click", () => { audio(); sfx.click(); startMatch(save.level); });
 els.daily.addEventListener("click", () => { audio(); sfx.click(); startMatch(save.level, true); });
+TEAMS.forEach((t, i) => {
+  const b = document.createElement("button");
+  b.className = "selBtn teamBtn"; b.textContent = t.code;
+  b.style.background = t.color; b.style.color = t.trim === "#ffffff" ? "#fff" : t.trim;
+  b.addEventListener("click", () => { audio(); save.team = i; persist(); refreshMenu(); sfx.click(); });
+  els.teamRow.appendChild(b);
+});
+els.modeQuick.addEventListener("click", () => { audio(); save.mode = "quick"; persist(); refreshMenu(); sfx.click(); });
+els.modeChamp.addEventListener("click", () => { audio(); save.mode = "champ"; persist(); refreshMenu(); sfx.click(); });
+for (const k in els.diffBtns) {
+  els.diffBtns[k].addEventListener("click", () => { audio(); save.diff = k; persist(); refreshMenu(); sfx.click(); });
+}
 function setDir(d) {
   G.dir = d;
   for (const k in els.dirBtns) els.dirBtns[k].classList.toggle("sel", k === d);
@@ -723,7 +787,26 @@ function pressHit(e) {
   swing();
 }
 els.hit.addEventListener("pointerdown", pressHit);
-canvas.addEventListener("pointerdown", e => { if (G.state === "bowling") pressHit(e); });
+let swipeStart = null;
+canvas.addEventListener("pointerdown", e => {
+  swipeStart = { x:e.clientX, y:e.clientY, t:performance.now() };
+});
+canvas.addEventListener("pointermove", e => {
+  if (!swipeStart || G.state !== "bowling") return;
+  const dx = e.clientX - swipeStart.x, dy = e.clientY - swipeStart.y;
+  if (Math.abs(dx) < 34 && dy > -34) return;
+  const dtMs = Math.max(40, performance.now() - swipeStart.t);
+  G.swipePower = Math.min(1.6, Math.hypot(dx, dy) / dtMs * 1.6);
+  setDir(Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? "leg" : "off") : "straight");
+  swipeStart = null;
+  pressHit(e);
+});
+canvas.addEventListener("pointerup", e => {
+  if (!swipeStart) return;
+  const moved = Math.hypot(e.clientX - swipeStart.x, e.clientY - swipeStart.y);
+  swipeStart = null;
+  if (moved < 12 && G.state === "bowling") { G.swipePower = 1; pressHit(e); }
+});
 window.addEventListener("keydown", e => {
   if (e.code === "Space" || e.code === "ArrowUp") { e.preventDefault(); if (!e.repeat) pressHit(); }
   if (e.code === "ArrowLeft") setDir("leg");
@@ -878,10 +961,10 @@ function drawBatsman() {
   ctx.fillStyle = "#222";
   rr(x - 20 * s, y - 3 * s, 17 * s, 6 * s, 3 * s); ctx.fill();
   rr(x + 8 * s, y - 3 * s, 17 * s, 6 * s, 3 * s); ctx.fill();
-  // torso (gold jersey)
-  ctx.lineWidth = 17 * s; ctx.strokeStyle = "#ffb300";
+  // torso (team jersey)
+  ctx.lineWidth = 17 * s; ctx.strokeStyle = TEAMS[save.team].color;
   ctx.beginPath(); ctx.moveTo(x + 2 * s, y - 32 * s + bob); ctx.lineTo(x + 5 * s, y - 62 * s + bob); ctx.stroke();
-  ctx.lineWidth = 17 * s; ctx.strokeStyle = "#0e7a3d";
+  ctx.lineWidth = 17 * s; ctx.strokeStyle = TEAMS[save.team].trim;
   ctx.beginPath(); ctx.moveTo(x + 3.4 * s, y - 46 * s + bob); ctx.lineTo(x + 4.2 * s, y - 53 * s + bob); ctx.stroke();
   // arms to bat handle
   const hx = x + 20 * s, hy = y - 52 * s + bob;
@@ -898,7 +981,7 @@ function drawBatsman() {
   circle(hx, hy, 6 * s, "#ffffff"); // gloves
   // helmet + head
   circle(x + 6 * s, y - 76 * s + bob, 11.5 * s, "#e8b08a");
-  ctx.fillStyle = "#0e7a3d";
+  ctx.fillStyle = TEAMS[save.team].color;
   ctx.beginPath(); ctx.arc(x + 6 * s, y - 78 * s + bob, 12.5 * s, Math.PI * .95, Math.PI * 2.05); ctx.fill();
   rr(x + 6 * s, y - 80 * s + bob, 17 * s, 4 * s, 2 * s); ctx.fill();
   ctx.strokeStyle = "rgba(30,30,30,.75)"; ctx.lineWidth = 1.6 * s;
