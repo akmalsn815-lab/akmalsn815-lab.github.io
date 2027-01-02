@@ -122,7 +122,8 @@
     border-radius:11px; cursor:pointer; font-weight:900; font-size:12px; padding:8px 11px;
     background:rgba(255,255,255,.12); color:#fff; border:2px solid rgba(255,255,255,.35);
   }
-  .selBtn.sel { border-color:#ffd94d; background:rgba(255,179,0,.30); }
+  .selBtn { touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+  .selBtn.sel { border:3px solid #ffd94d; background:rgba(255,179,0,.55); box-shadow:0 0 14px rgba(255,217,77,.9); transform:scale(1.07); color:#fff; }
   .selBtn:active { transform:scale(.95); }
   .teamBtn { min-width:52px; }
 
@@ -687,10 +688,17 @@ function refreshMenu() {
   els.modeQuick.classList.toggle("sel", save.mode === "quick");
   els.modeChamp.classList.toggle("sel", save.mode === "champ");
   els.modeSuper.classList.toggle("sel", save.mode === "super");
-  els.modeChamp.textContent = "🏆 CHAMPIONSHIP" + (save.champ ? " • " + CHAMP_STAGES[save.champ] : "");
-  for (const k in els.diffBtns) els.diffBtns[k].classList.toggle("sel", save.diff === k);
-  document.querySelectorAll(".teamBtn").forEach((b, i) =>
-    b.classList.toggle("sel", save.team === i));
+  els.modeQuick.textContent = (save.mode === "quick" ? "✓ " : "") + "⚡ QUICK MATCH";
+  els.modeSuper.textContent = (save.mode === "super" ? "✓ " : "") + "🔥 SUPER OVER";
+  els.modeChamp.textContent = (save.mode === "champ" ? "✓ " : "") + "🏆 CHAMPIONSHIP" + (save.champ ? " • " + CHAMP_STAGES[save.champ] : "");
+  for (const k in els.diffBtns) {
+    els.diffBtns[k].classList.toggle("sel", save.diff === k);
+    els.diffBtns[k].textContent = (save.diff === k ? "✓ " : "") + k.toUpperCase();
+  }
+  document.querySelectorAll(".teamBtn").forEach((b, i) => {
+    b.classList.toggle("sel", save.team === i);
+    b.textContent = (save.team === i ? "✓ " : "") + TEAMS[i].code;
+  });
   const done = MISSIONS.filter(m => save.missionsDone[m.id]).length;
   const next = MISSIONS.find(m => !save.missionsDone[m.id]);
   els.menuMissions.textContent = "🎯 Missions " + done + "/" + MISSIONS.length +
@@ -722,14 +730,14 @@ TEAMS.forEach((t, i) => {
   const b = document.createElement("button");
   b.className = "selBtn teamBtn"; b.textContent = t.code;
   b.style.background = t.color; b.style.color = t.trim === "#ffffff" ? "#fff" : t.trim;
-  b.addEventListener("click", () => { audio(); save.team = i; persist(); refreshMenu(); sfx.click(); });
+  b.addEventListener("click", () => { audio(); save.team = i; persist(); refreshMenu(); sfx.click(); toast("Team: " + t.code); });
   els.teamRow.appendChild(b);
 });
-els.modeQuick.addEventListener("click", () => { audio(); save.mode = "quick"; persist(); refreshMenu(); sfx.click(); });
-els.modeChamp.addEventListener("click", () => { audio(); save.mode = "champ"; persist(); refreshMenu(); sfx.click(); });
-els.modeSuper.addEventListener("click", () => { audio(); save.mode = "super"; persist(); refreshMenu(); sfx.click(); });
+els.modeQuick.addEventListener("click", () => { audio(); save.mode = "quick"; persist(); refreshMenu(); sfx.click(); toast("Mode: Quick Match"); });
+els.modeChamp.addEventListener("click", () => { audio(); save.mode = "champ"; persist(); refreshMenu(); sfx.click(); toast("Mode: Championship"); });
+els.modeSuper.addEventListener("click", () => { audio(); save.mode = "super"; persist(); refreshMenu(); sfx.click(); toast("Mode: Super Over — 18 in 6 balls"); });
 for (const k in els.diffBtns) {
-  els.diffBtns[k].addEventListener("click", () => { audio(); save.diff = k; persist(); refreshMenu(); sfx.click(); });
+  els.diffBtns[k].addEventListener("click", () => { audio(); save.diff = k; persist(); refreshMenu(); sfx.click(); toast("Difficulty: " + k.toUpperCase()); });
 }
 function setDir(d) {
   G.dir = d;
