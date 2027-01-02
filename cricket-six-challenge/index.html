@@ -625,7 +625,9 @@ function endMatch(won) {
   els.resultTitle.style.color = won ? "#ffd94d" : "#ff8a8a";
   els.stars.innerHTML = [1,2,3].map(i => i <= stars ? "★" : '<span class="off">★</span>').join("");
   els.resultLine.textContent = won
-    ? "Target chase kar liya! " + G.score + " runs, " + G.sixes + " sixes. Level " + (G.level + 1) + " unlock!"
+    ? "Target chase kar liya! " + G.score + " runs, " + G.sixes + " sixes." +
+      (!G.daily && save.mode === "super" ? " Super Over champion!" :
+       G.daily ? " Daily Challenge complete!" : " Level " + (G.level + 1) + " unlock!")
     : G.score + "/" + G.target + " — sirf " + (G.target - G.score) + " runs reh gaye. Ek aur try?";
   els.resScore.textContent = G.score;
   els.resSixes.textContent = G.sixes;
