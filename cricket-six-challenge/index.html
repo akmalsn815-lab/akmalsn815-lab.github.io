@@ -228,6 +228,7 @@
     <div class="selRow" id="modeRow"><div class="selLabel">MODE</div>
       <button class="selBtn" id="modeQuick">⚡ QUICK MATCH</button>
       <button class="selBtn" id="modeChamp">🏆 CHAMPIONSHIP</button>
+      <button class="selBtn" id="modeSuper">🔥 SUPER OVER</button>
     </div>
     <div class="selRow" id="diffRow"><div class="selLabel">DIFFICULTY</div>
       <button class="selBtn" id="diffEasy">EASY</button>
@@ -299,14 +300,14 @@ const els = {
   resMissions:$("resMissions"),
   dirBtns:{ leg:$("dirLeg"), straight:$("dirStraight"), off:$("dirOff") },
   batBtns:[$("bat0"), $("bat1"), $("bat2")],
-  teamRow:$("teamRow"), modeQuick:$("modeQuick"), modeChamp:$("modeChamp"),
+  teamRow:$("teamRow"), modeQuick:$("modeQuick"), modeChamp:$("modeChamp"), modeSuper:$("modeSuper"),
   diffBtns:{ easy:$("diffEasy"), normal:$("diffNormal"), pro:$("diffPro") }
 };
 
 /* ---------------- Save data ---------------- */
 const save = { level:1, best:0, coins:0, muted:false, bat:0,
                batsOwned:[true,false,false], missionsDone:{}, dailyDone:"",
-               totalSixes:0, matches:0, team:0, mode:"quick", diff:"easy", champ:0 };
+               totalSixes:0, matches:0, team:0, mode:"quick", diff:"easy", champ:0, ach:{} };
 const TEAMS = [
   { code:"PAK", color:"#0a7a3d", trim:"#ffffff" },
   { code:"IND", color:"#1e6fd9", trim:"#ff9933" },
@@ -418,7 +419,7 @@ function speedFor(level){ return Math.min(1.35, 0.88 + level * 0.04); } // deliv
 function newMatch(level) {
   G.level = level; G.target = targetFor(level);
   G.score = 0; G.ballsLeft = BALLS_PER_MATCH; G.wicketsLeft = WICKETS;
-  G.history = []; G.sixes = 0; G.combo = 0; G.extraUsed = false; G.won = false;
+  G.history = []; G.sixes = 0; G.combo = 0; G.maxCombo = 0; G.extraUsed = false; G.won = false;
   G.ball = null; G.flight = null; G.particles = [];
   updateHUD();
 }
@@ -431,13 +432,16 @@ function startMatch(level, daily) {
     G.target = 34 + seed * 3; updateHUD();
   } else if (save.mode === "champ") {
     G.target += save.champ * 8; updateHUD();
+  } else if (save.mode === "super") {
+    G.target = 18; G.ballsLeft = 6; G.wicketsLeft = 2; updateHUD();
   }
   els.commentary.textContent = "";
   els.menu.classList.add("hidden"); els.result.classList.add("hidden"); els.pause.classList.add("hidden");
   G.state = "ready"; G.readyTimer = 0.9;
   setHint((daily ? "Daily Challenge" :
            save.mode === "champ" ? "🏆 " + CHAMP_STAGES[save.champ] + " — " + TEAMS[save.team].code :
-           "Level " + level) + " — target " + G.target + " in 11 balls. Get ready!");
+           save.mode === "super" ? "🔥 SUPER OVER" :
+           "Level " + level) + " — target " + G.target + " in " + G.ballsLeft + " balls. Get ready!");
   els.hit.disabled = true;
 }
 function setHint(t){ els.hint.textContent = t; }
@@ -462,6 +466,7 @@ function bowlBall() {
   else if (roll < 0.44) type = "slow";
   else if (roll < 0.56) type = "yorker";
   else if (roll < 0.66) type = "bouncer";
+  else if (roll < 0.76) type = "spin";
   const base = speedFor(G.level);
   let speedMul = (type === "fast" ? 1.28 : type === "slow" ? 0.78 : 1) * DIFFS[save.diff].speed;
   const pressure = G.ballsLeft <= 2 || (G.target - G.score <= 6 && G.ballsLeft <= 3);
@@ -471,8 +476,8 @@ function bowlBall() {
     type, p:0,                       // progress 0 (bowler) -> 1 (crease)
     dur: 1.55 / (base * speedMul),   // seconds to reach crease
     xOff: type === "wide" ? (Math.random() < .5 ? -1 : 1) * 0.30 : (Math.random() - .5) * 0.14,
-    swing:(Math.random() - .5) * 0.10,
-    ideal: type === "yorker" ? 0.97 : type === "bouncer" ? 0.86 : 0.92,
+    swing:(Math.random() - .5) * (type === "spin" ? 0.34 : 0.10),
+    ideal: type === "yorker" ? 0.97 : type === "bouncer" ? 0.86 : type === "spin" ? 0.94 : 0.92,
     swung:false
   };
   G.state = "bowling"; G.bowlerAnim = 1;
@@ -483,6 +488,7 @@ function bowlBall() {
           type === "slow" ? "Slow ball… timing sambhal ke" :
           type === "yorker" ? "Yorker! Ball pairon par aayegi" :
           type === "bouncer" ? "Bouncer! Upar se aayegi" :
+          type === "spin" ? "Spin ball! Ghoom kar aayegi, ring dekho" :
           "Safed ring gold ring ke barabar ho to HIT karo!");
 }
 
@@ -552,7 +558,7 @@ function resolveBall(r) {
 function applyResult(f) {
   if (!f.wide) G.ballsLeft--;
   if (f.wicket) { G.wicketsLeft--; G.combo = 0; }
-  else if (f.runs >= 4) { G.combo++; } else if (f.runs === 0) { G.combo = 0; }
+  else if (f.runs >= 4) { G.combo++; G.maxCombo = Math.max(G.maxCombo, G.combo); } else if (f.runs === 0) { G.combo = 0; }
   G.score += f.runs;
   if (f.runs === 6) G.sixes++;
   G.history.push(f.wide ? {t:"W", c:"wide"} :
@@ -568,7 +574,7 @@ function applyResult(f) {
     f.wide ? ["Wide ball, umpire ne hath phaila diye."] :
     f.runs > 0 ? ["Scoreboard chalta raha, achi cricket.","Running between the wickets, pressure barh raha hai."] :
                  ["Dot ball! Pressure batsman par hai."]);
-  showBanner(f.label, f.note + (G.combo >= 2 && f.runs >= 4 ? "  🔥 x" + G.combo + " combo!" : ""), f.color);
+  showBanner(f.label, f.note + (G.combo >= 3 && f.runs >= 4 ? "  🔥 ON FIRE! Coins x2!" : G.combo >= 2 && f.runs >= 4 ? "  🔥 x" + G.combo + " combo!" : ""), f.color);
 }
 
 function afterBall() {
@@ -598,14 +604,21 @@ function endMatch(won) {
   if (won && G.daily && save.dailyDone !== todayStr()) {
     save.dailyDone = todayStr(); dailyBonus = 150;
   }
-  const coinsEarned = G.score + G.sixes * 10 + (won ? 50 + G.ballsLeft * 5 : 0)
-                      + missionCoins + dailyBonus;
+  let coinsEarned = G.score + G.sixes * 10 + (won ? 50 + G.ballsLeft * 5 : 0)
+                      + missionCoins + dailyBonus
+                      + (won && !G.daily && save.mode === "super" ? 200 : 0);
+  if (G.maxCombo >= 3) coinsEarned *= 2;   // ON FIRE bonus
   els.resMissions.textContent =
     (doneNow.length ? "🎯 Mission complete: " + doneNow.map(m => m.text + " (+" + m.reward + ")").join(", ") + "  " : "") +
     (dailyBonus ? "📅 Daily bonus +" + dailyBonus + " coins!  " : "") + champNote;
   save.coins += coinsEarned;
+  const ACH = [["firstWin", won, "Pehli jeet!"], ["sixes5", G.sixes >= 5, "Ek match mein 5 sixes!"],
+               ["level10", save.level >= 10, "Level 10 tak pohanch gaye!"],
+               ["superWin", won && save.mode === "super" && !G.daily, "Super Over jeet liya!"]];
+  for (const [id, ok, text] of ACH)
+    if (ok && !save.ach[id]) { save.ach[id] = true; setTimeout(() => toast("🏅 Achievement: " + text), 600); }
   if (G.score > save.best) save.best = G.score;
-  if (won && G.level >= save.level) save.level = G.level + 1;
+  if (won && !G.daily && save.mode !== "super" && G.level >= save.level) save.level = G.level + 1;
   persist(); refreshMenu();
   const stars = !won ? 0 : G.ballsLeft >= 4 ? 3 : G.ballsLeft >= 2 ? 2 : 1;
   els.resultTitle.textContent = won ? "🏆 YOU WIN!" : "MATCH LOST";
@@ -671,6 +684,7 @@ function refreshMenu() {
   });
   els.modeQuick.classList.toggle("sel", save.mode === "quick");
   els.modeChamp.classList.toggle("sel", save.mode === "champ");
+  els.modeSuper.classList.toggle("sel", save.mode === "super");
   els.modeChamp.textContent = "🏆 CHAMPIONSHIP" + (save.champ ? " • " + CHAMP_STAGES[save.champ] : "");
   for (const k in els.diffBtns) els.diffBtns[k].classList.toggle("sel", save.diff === k);
   document.querySelectorAll(".teamBtn").forEach((b, i) =>
@@ -678,7 +692,8 @@ function refreshMenu() {
   const done = MISSIONS.filter(m => save.missionsDone[m.id]).length;
   const next = MISSIONS.find(m => !save.missionsDone[m.id]);
   els.menuMissions.textContent = "🎯 Missions " + done + "/" + MISSIONS.length +
-    (next ? " — next: " + next.text + " (+" + next.reward + " coins)" : " — sab complete!");
+    (next ? " — next: " + next.text + " (+" + next.reward + " coins)" : " — sab complete!") +
+    "  •  Matches " + save.matches + "  •  Total sixes " + save.totalSixes;
 }
 function pauseGame(auto) {
   if (G.state === "menu" || G.state === "result" || G.state === "paused") return;
@@ -710,6 +725,7 @@ TEAMS.forEach((t, i) => {
 });
 els.modeQuick.addEventListener("click", () => { audio(); save.mode = "quick"; persist(); refreshMenu(); sfx.click(); });
 els.modeChamp.addEventListener("click", () => { audio(); save.mode = "champ"; persist(); refreshMenu(); sfx.click(); });
+els.modeSuper.addEventListener("click", () => { audio(); save.mode = "super"; persist(); refreshMenu(); sfx.click(); });
 for (const k in els.diffBtns) {
   els.diffBtns[k].addEventListener("click", () => { audio(); save.diff = k; persist(); refreshMenu(); sfx.click(); });
 }
